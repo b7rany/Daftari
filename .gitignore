@@ -1,0 +1,15 @@
+.gradle/
+**/build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+
+# Private signing material - never commit these files
+keystore/
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key

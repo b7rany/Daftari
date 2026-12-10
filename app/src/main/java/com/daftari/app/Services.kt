@@ -1,0 +1,238 @@
+package com.daftari.app
+
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.Scope
+import com.google.android.gms.tasks.Tasks
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.time.Duration
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneOffset
+import java.util.concurrent.TimeUnit
+
+// ======================= الإشعارات =======================
+
+const val CHANNEL_DUE = "due_reminders"
+private const val NOTIFICATION_DUE_ID = 1001
+private const val WORK_DUE = "due_reminders"
+private const val WORK_DRIVE = "drive_backup"
+
+fun createNotificationChannel(context: Context) {
+    val channel = NotificationChannel(
+        CHANNEL_DUE,
+        context.getString(R.string.reminders),
+        NotificationManager.IMPORTANCE_DEFAULT
+    ).apply { description = context.getString(R.string.reminders_desc) }
+    context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
+}
+
+fun showDueNotification(context: Context, items: List<DueItem>) {
+    if (items.isEmpty()) return
+    if (Build.VERSION.SDK_INT >= 33 &&
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+        != PackageManager.PERMISSION_GRANTED
+    ) return
+
+    val lines = items.map { "${it.name}: ${formatAmount(it.amount)} ${currencyCode(it.currencyId)}" }
+
+    val open = PendingIntent.getActivity(
+        context,
+        0,
+        Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+    )
+
+    val style = NotificationCompat.InboxStyle()
+    lines.take(6).forEach { style.addLine(it) }
+    if (lines.size > 6) style.setSummaryText("+${lines.size - 6}")
+
+    val notification = NotificationCompat.Builder(context, CHANNEL_DUE)
+        .setSmallIcon(android.R.drawable.ic_popup_reminder)
+        .setContentTitle(context.getString(R.string.due_today_title, items.size))
+        .setContentText(lines.first())
+        .setStyle(style)
+        .setContentIntent(open)
+        .setAutoCancel(true)
+        .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+        .build()
+
+    try {
+        NotificationManagerCompat.from(context).notify(NOTIFICATION_DUE_ID, notification)
+    } catch (e: SecurityException) {
+        // المستخدم رفض إذن الإشعارات
+    }
+}
+
+// ======================= تذكير السداد اليومي =======================
+
+class DueReminderWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+    override suspend fun doWork(): Result {
+        AppSettings.init(applicationContext)
+        if (!AppSettings.reminders.value) return Result.success()
+
+        // مواعيد السداد محفوظة كمنتصف ليل UTC من منتقي التاريخ
+        val from = LocalDate.now().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val to = from + TimeUnit.DAYS.toMillis(1)
+
+        val items = Db.dao(applicationContext).dueBetween(from, to)
+        showDueNotification(applicationContext, items)
+        return Result.success()
+    }
+}
+
+/** يجدول التذكير كل يوم الساعة 9 صباحاً */
+fun scheduleDueReminders(context: Context) {
+    val now = LocalDateTime.now()
+    var next = now.toLocalDate().atTime(LocalTime.of(9, 0))
+    if (!next.isAfter(now)) next = next.plusDays(1)
+    val delay = Duration.between(now, next).toMillis()
+
+    val request = PeriodicWorkRequestBuilder<DueReminderWorker>(1, TimeUnit.DAYS)
+        .setInitialDelay(delay, TimeUnit.MILLISECONDS)
+        .build()
+
+    WorkManager.getInstance(context)
+        .enqueueUniquePeriodicWork(WORK_DUE, ExistingPeriodicWorkPolicy.KEEP, request)
+}
+
+// ======================= Google Drive =======================
+
+object DriveSync {
+    private const val SCOPE = "https://www.googleapis.com/auth/drive.appdata"
+    private const val FILE_NAME = "daftari-backup.json"
+    private const val FILES = "https://www.googleapis.com/drive/v3/files"
+    private const val UPLOAD = "https://www.googleapis.com/upload/drive/v3/files"
+
+    fun request(): AuthorizationRequest = AuthorizationRequest.builder()
+        .setRequestedScopes(listOf(Scope(SCOPE)))
+        .build()
+
+    /** صلاحية بدون واجهة، للنسخ التلقائي. تعيد null إذا لم يوافق المستخدم بعد */
+    suspend fun silentToken(context: Context): String? = withContext(Dispatchers.IO) {
+        val result = Tasks.await(
+            Identity.getAuthorizationClient(context).authorize(request()),
+            30, TimeUnit.SECONDS
+        )
+        if (result.hasResolution()) null else result.accessToken
+    }
+
+    private fun open(url: String, token: String): HttpURLConnection =
+        (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 20_000
+            readTimeout = 30_000
+            setRequestProperty("Authorization", "Bearer $token")
+        }
+
+    private fun HttpURLConnection.readOk(): String {
+        try {
+            val code = responseCode
+            if (code !in 200..299) {
+                val err = errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                error("Drive $code $err")
+            }
+            return inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        } finally {
+            disconnect()
+        }
+    }
+
+    private fun findFileId(token: String): String? {
+        val q = URLEncoder.encode("name='$FILE_NAME' and trashed=false", "UTF-8")
+        val json = JSONObject(
+            open("$FILES?spaces=appDataFolder&q=$q&fields=files(id)", token).readOk()
+        )
+        val files = json.getJSONArray("files")
+        return if (files.length() > 0) files.getJSONObject(0).getString("id") else null
+    }
+
+    /** يرفع النسخة إلى مجلد التطبيق المخفي في Drive ويستبدل النسخة السابقة */
+    suspend fun upload(token: String, json: String) = withContext(Dispatchers.IO) {
+        val id = findFileId(token)
+        val meta = JSONObject().put("name", FILE_NAME)
+        if (id == null) meta.put("parents", JSONArray().put("appDataFolder"))
+
+        val boundary = "daftari_part_boundary"
+        val body = "--$boundary\r\n" +
+            "Content-Type: application/json; charset=UTF-8\r\n\r\n" +
+            meta.toString() + "\r\n" +
+            "--$boundary\r\n" +
+            "Content-Type: application/json; charset=UTF-8\r\n\r\n" +
+            json + "\r\n" +
+            "--$boundary--"
+
+        val url = UPLOAD + (if (id == null) "" else "/$id") + "?uploadType=multipart"
+        val c = open(url, token)
+        c.requestMethod = "POST"
+        if (id != null) c.setRequestProperty("X-HTTP-Method-Override", "PATCH")
+        c.setRequestProperty("Content-Type", "multipart/related; boundary=$boundary")
+        c.doOutput = true
+        c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+        c.readOk()
+
+        AppSettings.setLastSync(System.currentTimeMillis())
+    }
+
+    /** يعيد محتوى النسخة، أو null إذا لم توجد نسخة في Drive */
+    suspend fun download(token: String): String? = withContext(Dispatchers.IO) {
+        val id = findFileId(token) ?: return@withContext null
+        open("$FILES/$id?alt=media", token).readOk()
+    }
+}
+
+// ======================= النسخ التلقائي اليومي إلى Drive =======================
+
+class DriveBackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+    override suspend fun doWork(): Result {
+        AppSettings.init(applicationContext)
+        if (!AppSettings.driveAuto.value) return Result.success()
+        return try {
+            val token = DriveSync.silentToken(applicationContext) ?: return Result.failure()
+            DriveSync.upload(token, Backup.toJson(Db.dao(applicationContext)))
+            Result.success()
+        } catch (e: Exception) {
+            if (runAttemptCount < 3) Result.retry() else Result.failure()
+        }
+    }
+}
+
+/** تشغيل أو إيقاف النسخ التلقائي اليومي (يعمل فقط عند الاتصال بالإنترنت) */
+fun setDriveAutoBackup(context: Context, enabled: Boolean) {
+    val wm = WorkManager.getInstance(context)
+    if (!enabled) {
+        wm.cancelUniqueWork(WORK_DRIVE)
+        return
+    }
+    val request = PeriodicWorkRequestBuilder<DriveBackupWorker>(1, TimeUnit.DAYS)
+        .setConstraints(
+            Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+        )
+        .build()
+    wm.enqueueUniquePeriodicWork(WORK_DRIVE, ExistingPeriodicWorkPolicy.KEEP, request)
+}
