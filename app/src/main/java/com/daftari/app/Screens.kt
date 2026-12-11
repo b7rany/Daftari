@@ -695,7 +695,11 @@ fun LockScreen(security: SecurityStore, onUnlocked: () -> Unit) {
     }
 
     // بعد كل 5 محاولات خاطئة: انتظار 30 ثانية
-    fun attempt(check: suspend () -> Boolean, wrongMsg: String) {
+    fun attempt(
+        check: suspend () -> Boolean,
+        wrongMsg: String,
+        onFailure: () -> Unit = {}
+    ) {
         if (busy) return
         if (SystemClock.elapsedRealtime() < blockedUntil) {
             error = wait
@@ -709,6 +713,7 @@ fun LockScreen(security: SecurityStore, onUnlocked: () -> Unit) {
                 onUnlocked()
             } else {
                 failures++
+                onFailure()
                 error = wrongMsg
                 if (failures % 5 == 0) {
                     blockedUntil = SystemClock.elapsedRealtime() + 30_000
@@ -718,7 +723,17 @@ fun LockScreen(security: SecurityStore, onUnlocked: () -> Unit) {
         }
     }
 
-    fun unlock() = attempt({ security.checkPassword(password) }, wrongPass)
+    fun unlock() {
+        if (busy) return
+        val enteredPassword = password
+        if (enteredPassword.isEmpty()) return
+
+        attempt(
+            check = { security.checkPassword(enteredPassword) },
+            wrongMsg = wrongPass,
+            onFailure = { password = "" }
+        )
+    }
 
     fun recover() {
         when {
