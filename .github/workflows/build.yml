@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version name (example: 1.0.1)"
+        description: "Version name (example: 1.1.0)"
         required: true
         default: "1.1.0"
         type: string
@@ -21,7 +21,6 @@ jobs:
   build-release:
     name: Build signed Release APK
     runs-on: ubuntu-latest
-
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -52,18 +51,12 @@ jobs:
           set -Eeuo pipefail
           : "${KEYSTORE_BASE64:?Missing GitHub Secret: KEYSTORE_BASE64}"
           : "${KEYSTORE_PASSWORD:?Missing GitHub Secret: KEYSTORE_PASSWORD}"
-
           mkdir -p keystore
-
-          printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > keystore/daftari.p12
-
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode --strict > keystore/daftari.p12
           test -s keystore/daftari.p12
-
           keytool -list -keystore keystore/daftari.p12 -storetype PKCS12 \
             -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
-
           chmod 600 keystore/daftari.p12
-
           echo "Release keystore decoded and verified."
 
       - name: Build signed APK
@@ -72,7 +65,7 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           KEY_ALIAS: daftari
           VERSION_NAME: ${{ inputs.version }}
-          VERSION_CODE: ${{ github.run_number }}
+          VERSION_CODE: 7
         run: |
           chmod +x ./gradlew
           ./gradlew clean assembleRelease --no-daemon --stacktrace
@@ -80,8 +73,7 @@ jobs:
       - name: Prepare APK
         env:
           APP_VERSION: ${{ inputs.version }}
-        run: |
-          cp app/build/outputs/apk/release/app-release.apk "Daftari-${APP_VERSION}-release.apk"
+        run: cp app/build/outputs/apk/release/app-release.apk "Daftari-${APP_VERSION}-release.apk"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
