@@ -27,6 +27,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -694,14 +696,23 @@ private fun ChoiceDialog(
 // ======================= كلمة السر والسؤال السري =======================
 
 @Composable
-private fun PasswordField(value: String, onChange: (String) -> Unit, @StringRes label: Int) {
+private fun PasswordField(
+    value: String,
+    onChange: (String) -> Unit,
+    @StringRes label: Int,
+    allowLetters: Boolean = false
+) {
     OutlinedTextField(
         value = value,
-        onValueChange = onChange,
+        onValueChange = {
+            onChange(if (allowLetters) it else it.filter(Char::isDigit))
+        },
         label = { Text(stringResource(label)) },
         singleLine = true,
         visualTransformation = PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        keyboardOptions = KeyboardOptions(
+            keyboardType = if (allowLetters) KeyboardType.Password else KeyboardType.NumberPassword
+        ),
         modifier = Modifier.fillMaxWidth()
     )
 }
@@ -729,6 +740,17 @@ private fun SecurityDialog(
     var answer by rememberSaveable { mutableStateOf("") }
     var error by rememberSaveable { mutableStateOf<Int?>(null) }
 
+    val predefinedQuestions = listOf(
+        "ما اسم أول مدرسة درست فيها؟",
+        "ما اسم مدينتك التي ولدت فيها؟",
+        "ما اسم صديق طفولتك؟",
+        "ما اسم أول معلم لك؟"
+    )
+    var customQuestion by rememberSaveable {
+        mutableStateOf(question.isNotBlank() && question !in predefinedQuestions)
+    }
+    var questionMenuExpanded by rememberSaveable { mutableStateOf(false) }
+
     val filled = (!askCurrent || current.isNotEmpty()) &&
         (!askNew || (newPass.isNotEmpty() && confirmPass.isNotEmpty())) &&
         (!askQuestion || (question.isNotBlank() && answer.isNotBlank()))
@@ -748,7 +770,7 @@ private fun SecurityDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (askCurrent) {
-                    PasswordField(current, { current = it; error = null }, R.string.current_password)
+                    PasswordField(current, { current = it; error = null }, R.string.current_password, allowLetters = true)
                 }
                 if (askNew) {
                     PasswordField(
@@ -758,13 +780,44 @@ private fun SecurityDialog(
                     PasswordField(confirmPass, { confirmPass = it; error = null }, R.string.confirm_password)
                 }
                 if (askQuestion) {
-                    OutlinedTextField(
-                        value = question,
-                        onValueChange = { question = it },
-                        label = { Text(stringResource(R.string.secret_question)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                        TextButton(onClick = { questionMenuExpanded = true }) {
+                            Text(
+                                if (customQuestion) "كتابة سؤال مخصص"
+                                else question.ifBlank { "اختر سؤالاً جاهزاً" }
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = questionMenuExpanded,
+                            onDismissRequest = { questionMenuExpanded = false }
+                        ) {
+                            predefinedQuestions.forEach { item ->
+                                DropdownMenuItem(
+                                    text = { Text(item) },
+                                    onClick = {
+                                        question = item
+                                        customQuestion = false
+                                        questionMenuExpanded = false
+                                    }
+                                )
+                            }
+                            DropdownMenuItem(
+                                text = { Text("كتابة سؤال مخصص") },
+                                onClick = {
+                                    question = ""
+                                    customQuestion = true
+                                    questionMenuExpanded = false
+                                }
+                            )
+                        }
+                        if (customQuestion) {
+                            OutlinedTextField(
+                                value = question,
+                                onValueChange = { question = it },
+                                label = { Text(stringResource(R.string.secret_question)) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     OutlinedTextField(
                         value = answer,
                         onValueChange = { answer = it },
@@ -787,7 +840,7 @@ private fun SecurityDialog(
                 scope.launch {
                     error = when {
                         askCurrent && !SettingsBridge.checkPassword(security, current) -> R.string.wrong_password
-                        askNew && newPass.length < 6 -> R.string.password_too_short
+                        askNew && (newPass.length < 4 || !newPass.all { it.isDigit() }) -> R.string.password_too_short
                         askNew && newPass != confirmPass -> R.string.passwords_mismatch
                         else -> null
                     }
@@ -881,9 +934,6 @@ fun AboutScreen(onBack: () -> Unit) {
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
-            Text(displayPhone(AppInfo.PHONE), style = MaterialTheme.typography.bodyMedium)
-            Text(AppInfo.EMAIL, style = MaterialTheme.typography.bodyMedium)
-
             Spacer(Modifier.height(4.dp))
             Text(
                 stringResource(R.string.contact_designer),
@@ -891,19 +941,15 @@ fun AboutScreen(onBack: () -> Unit) {
                 color = Color.Gray
             )
             Button(
-                onClick = { openWhatsApp(context, AppInfo.PHONE, "") },
+                onClick = {
+                    val telegram = android.content.Intent(
+                        android.content.Intent.ACTION_VIEW,
+                        android.net.Uri.parse(AppInfo.TELEGRAM)
+                    )
+                    context.startActivity(telegram)
+                },
                 modifier = Modifier.fillMaxWidth()
-            ) { Text(stringResource(R.string.whatsapp)) }
-            
-            OutlinedButton(
-                onClick = { dial(context, AppInfo.PHONE) },
-                modifier = Modifier.fillMaxWidth()
-            ) { Text(stringResource(R.string.call)) }
-            
-            OutlinedButton(
-                onClick = { sendEmail(context, AppInfo.EMAIL, appName) },
-                modifier = Modifier.fillMaxWidth()
-            ) { Text(stringResource(R.string.email)) }
+            ) { Text("Telegram") }
 
             Spacer(Modifier.height(16.dp))
             Text("© $year $appName", style = MaterialTheme.typography.bodySmall, color = Color.Gray)

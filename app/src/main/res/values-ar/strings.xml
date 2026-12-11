@@ -49,7 +49,7 @@
     <string name="password">كلمة السر</string>
     <string name="confirm_password">تأكيد كلمة السر</string>
     <string name="passwords_mismatch">كلمتا السر غير متطابقتين</string>
-    <string name="password_too_short">كلمة السر يجب ألا تقل عن 6 أحرف</string>
+    <string name="password_too_short">كلمة السر يجب ألا تقل عن 4 أرقام</string>
     <string name="forgot_password">نسيت كلمة السر؟</string>
     <string name="secret_question">السؤال السري</string>
     <string name="secret_answer">الإجابة</string>
@@ -95,9 +95,9 @@
     <string name="no_drive_backup">لا توجد نسخة في Drive</string>
     <string name="about">حول التطبيق</string>
     <string name="version">الإصدار %1$s</string>
-    <string name="designed_by">تصميم</string>
+    <string name="designed_by">إعداد وبرمجة</string>
     <string name="designer_name">طارق البحراني</string>
-    <string name="contact_designer">تواصل مع المصمم</string>
+    <string name="contact_designer">تواصل معنا</string>
     <string name="done">تم</string>
     <string name="error">حدث خطأ</string>
     <string name="currency_yer">ريال يمني</string>
