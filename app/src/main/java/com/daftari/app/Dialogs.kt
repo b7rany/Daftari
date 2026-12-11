@@ -180,9 +180,10 @@ fun EntryDialog(
     initialDate: Long = System.currentTimeMillis(),
     initialDueDate: Long? = null,
     initialNote: String? = null,
+    initialAttachmentUri: String? = null,
     onDismiss: () -> Unit,
     onDelete: (() -> Unit)? = null,
-    onSave: (type: Int, amount: Long, date: Long, dueDate: Long?, note: String?) -> Unit
+    onSave: (type: Int, amount: Long, date: Long, dueDate: Long?, note: String?, attachmentUri: String?) -> Unit
 ) {
     var type by rememberSaveable { mutableStateOf(if (initialType > 0) 1 else -1) }
     var amountText by rememberSaveable {
@@ -194,6 +195,25 @@ fun EntryDialog(
     var amountError by rememberSaveable { mutableStateOf(false) }
     var pickDate by rememberSaveable { mutableStateOf(false) }
     var pickDue by rememberSaveable { mutableStateOf(false) }
+
+    var attachmentUri by rememberSaveable {
+        mutableStateOf(initialAttachmentUri)
+    }
+    val context = LocalContext.current
+    val attachmentPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: Exception) { }
+            attachmentUri = uri.toString()
+        }
+    }
+
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -255,6 +275,19 @@ fun EntryDialog(
                     }
                 }
 
+
+                OutlinedButton(
+                    onClick = { attachmentPicker.launch(arrayOf("image/*")) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (attachmentUri == null) "إرفاق صورة" else "تم اختيار صورة")
+                }
+                if (attachmentUri != null) {
+                    TextButton(onClick = { attachmentUri = null }) {
+                        Text("إزالة المرفق")
+                    }
+                }
+
                 // الملاحظة
                 OutlinedTextField(
                     value = note,
@@ -271,7 +304,7 @@ fun EntryDialog(
                 if (minor == null) {
                     amountError = true
                 } else {
-                    onSave(type, minor, date, dueDate, note.trim().ifBlank { null })
+                    onSave(type, minor, date, dueDate, note.trim().ifBlank { null }, attachmentUri)
                 }
             }) { Text(stringResource(R.string.save)) }
         },

@@ -1,4 +1,12 @@
+OutputStream
 package com.daftari.app
+
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.FileOutputStream
 
 import android.content.Context
 import android.content.SharedPreferences
@@ -15,6 +23,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
 import androidx.room.Transaction
 import androidx.room.Update
 import androidx.sqlite.db.SupportSQLiteDatabase
@@ -73,7 +82,8 @@ data class LedgerEntry(
     val note: String? = null,
     val date: Long = System.currentTimeMillis(),
     val dueDate: Long? = null,     // موعد السداد (منتصف الليل UTC من منتقي التاريخ)
-    val isClosing: Boolean = false
+    val isClosing: Boolean = false,
+    val attachmentUri: String? = null
 )
 
 data class CustomerBalance(
@@ -207,11 +217,30 @@ abstract class LedgerDao {
     @Insert
     abstract suspend fun insertEntries(list: List<LedgerEntry>)
 
+    @Insert(onConflict = androidx.room.OnConflictStrategy.IGNORE)
+    abstract suspend fun insertCurrencies(list: List<CurrencyEntity>)
+
+    @Query("SELECT * FROM currencies")
+    abstract suspend fun allCurrencies(): List<CurrencyEntity>
+
     @Query("DELETE FROM transactions")
     abstract suspend fun deleteAllEntries()
 
     @Query("DELETE FROM customers")
     abstract suspend fun deleteAllCustomers()
+
+    @Transaction
+    open suspend fun restoreAll(
+        customers: List<Customer>,
+        entries: List<LedgerEntry>,
+        currencies: List<CurrencyEntity>
+    ) {
+        deleteAllEntries()
+        deleteAllCustomers()
+        insertCurrencies(currencies)
+        if (customers.isNotEmpty()) insertCustomers(customers)
+        if (entries.isNotEmpty()) insertEntries(entries)
+    }
 
     @Transaction
     open suspend fun restore(customers: List<Customer>, entries: List<LedgerEntry>) {
@@ -226,7 +255,7 @@ abstract class LedgerDao {
 
 @Database(
     entities = [Customer::class, CurrencyEntity::class, LedgerEntry::class],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -234,13 +263,20 @@ abstract class AppDatabase : RoomDatabase() {
 }
 
 object Db {
+    private val MIGRATION_1_2 = object : Migration(1, 2) {
+        override fun migrate(database: SupportSQLiteDatabase) {
+            database.execSQL("ALTER TABLE transactions ADD COLUMN attachmentUri TEXT")
+        }
+    }
+
     @Volatile
     private var instance: AppDatabase? = null
 
     fun get(context: Context): AppDatabase = instance ?: synchronized(this) {
         instance ?: Room.databaseBuilder(
             context.applicationContext, AppDatabase::class.java, "daftari.db"
-        ).addCallback(object : RoomDatabase.Callback() {
+        ).addMigrations(MIGRATION_1_2)
+            .addCallback(object : RoomDatabase.Callback() {
             override fun onCreate(db: SupportSQLiteDatabase) {
                 db.execSQL("INSERT INTO currencies (id, code) VALUES (1,'YER'),(2,'SAR'),(3,'USD')")
             }
@@ -292,6 +328,40 @@ object AppSettings {
 
     private val _backgroundUri = MutableStateFlow("")
     val backgroundUri: StateFlow<String> = _backgroundUri
+
+    fun initBackupSettings() {
+        if (!::prefs.isInitialized) return
+    }
+
+    fun restoreBackupSettings(settings: JSONObject) {
+        if (!::prefs.isInitialized) return
+
+        val themeValue = settings.optInt("theme", _theme.value).coerceIn(0, 2)
+        val currencyValue = settings.optLong("currency", _currencyId.value).takeIf { it in 1L..3L } ?: 1L
+        val countryValue = settings.optString("country", _countryCode.value).takeIf { it.isNotBlank() } ?: "967"
+        val remindersValue = settings.optBoolean("reminders", _reminders.value)
+        val hideValue = settings.optBoolean("hideBalances", _hideBalances.value)
+        val sortValue = settings.optInt("customerSort", _customerSort.value).coerceIn(0, 2)
+        val backgroundValue = settings.optString("backgroundUri", "")
+
+        prefs.edit()
+            .putInt("theme", themeValue)
+            .putLong("currency", currencyValue)
+            .putString("country", countryValue)
+            .putBoolean("reminders", remindersValue)
+            .putBoolean("hide_balances", hideValue)
+            .putInt("customer_sort", sortValue)
+            .putString("background_uri", backgroundValue)
+            .apply()
+
+        _theme.value = themeValue
+        _currencyId.value = currencyValue
+        _countryCode.value = countryValue
+        _reminders.value = remindersValue
+        _hideBalances.value = hideValue
+        _customerSort.value = sortValue
+        _backgroundUri.value = backgroundValue
+    }
 
     fun init(context: Context) {
         if (::prefs.isInitialized) return
@@ -442,7 +512,11 @@ class SecurityStore(context: Context) {
 
 object Backup {
 
+    private const val FORMAT_VERSION = 2
+
     suspend fun toJson(dao: LedgerDao): String = withContext(Dispatchers.IO) {
+        AppSettings.initBackupSettings()
+
         val customers = JSONArray()
         dao.allCustomers().forEach {
             customers.put(
@@ -453,6 +527,7 @@ object Backup {
                     .put("createdAt", it.createdAt)
             )
         }
+
         val entries = JSONArray()
         dao.allEntries().forEach {
             entries.put(
@@ -466,19 +541,51 @@ object Backup {
                     .put("date", it.date)
                     .put("dueDate", it.dueDate ?: JSONObject.NULL)
                     .put("isClosing", it.isClosing)
+                    .put("attachmentUri", it.attachmentUri ?: JSONObject.NULL)
             )
         }
+
+        val currencies = JSONArray()
+        currencies.put(JSONObject().put("id", 1).put("code", "YER"))
+        currencies.put(JSONObject().put("id", 2).put("code", "SAR"))
+        currencies.put(JSONObject().put("id", 3).put("code", "USD"))
+
+        val settings = JSONObject()
+            .put("theme", AppSettings.theme.value)
+            .put("currency", AppSettings.currencyId.value)
+            .put("country", AppSettings.countryCode.value)
+            .put("reminders", AppSettings.reminders.value)
+            .put("hideBalances", AppSettings.hideBalances.value)
+            .put("customerSort", AppSettings.customerSort.value)
+            .put("backgroundUri", AppSettings.backgroundUri.value)
+
         JSONObject()
             .put("app", "daftari")
-            .put("format", 1)
+            .put("format", FORMAT_VERSION)
             .put("createdAt", System.currentTimeMillis())
             .put("customers", customers)
+            .put("currencies", currencies)
             .put("entries", entries)
+            .put("settings", settings)
             .toString()
     }
 
     suspend fun fromJson(dao: LedgerDao, text: String): Unit = withContext(Dispatchers.IO) {
         val root = JSONObject(text)
+
+        require(root.optString("app") == "daftari") {
+            "ملف النسخة الاحتياطية غير تابع لتطبيق دفتري"
+        }
+
+        val format = root.optInt("format", 1)
+        require(format in 1..FORMAT_VERSION) {
+            "إصدار ملف النسخة غير مدعوم"
+        }
+
+        require(root.has("customers") && root.has("entries")) {
+            "ملف النسخة ناقص"
+        }
+
         val cArr = root.getJSONArray("customers")
         val eArr = root.getJSONArray("entries")
 
@@ -491,6 +598,7 @@ object Backup {
                 createdAt = o.optLong("createdAt", System.currentTimeMillis())
             )
         }
+
         val entries = (0 until eArr.length()).map { i ->
             val o = eArr.getJSONObject(i)
             LedgerEntry(
@@ -502,28 +610,194 @@ object Backup {
                 note = if (o.isNull("note")) null else o.getString("note"),
                 date = o.getLong("date"),
                 dueDate = if (!o.has("dueDate") || o.isNull("dueDate")) null else o.getLong("dueDate"),
-                isClosing = o.optBoolean("isClosing", false)
+                isClosing = o.optBoolean("isClosing", false),
+                attachmentUri = o.optString("attachmentUri").takeIf { it.isNotBlank() && it != "null" }
             )
         }
-        dao.restore(customers, entries)
+
+        val customerIds = customers.map { it.id }.toSet()
+        require(customers.map { it.id }.distinct().size == customers.size) {
+            "يوجد تكرار في أرقام العملاء"
+        }
+        require(customers.all { it.name.isNotBlank() }) {
+            "يوجد عميل بلا اسم"
+        }
+        require(entries.all { it.customerId in customerIds && it.currencyId in 1L..3L }) {
+            "توجد حركة مرتبطة بعميل أو عملة غير صحيحة"
+        }
+        require(entries.map { it.id }.distinct().size == entries.size) {
+            "يوجد تكرار في أرقام الحركات"
+        }
+
+        require(customers.all { it.name.isNotBlank() }) {
+            "توجد أسماء عملاء فارغة في النسخة"
+        }
+        require(
+            customers.map { it.name.trim().lowercase() }.distinct().size == customers.size
+        ) {
+            "توجد أسماء عملاء مكررة في النسخة"
+        }
+
+        val currencies = if (root.has("currencies")) {
+            val array = root.getJSONArray("currencies")
+            (0 until array.length()).map { i ->
+                val item = array.getJSONObject(i)
+                CurrencyEntity(item.getLong("id"), item.getString("code"))
+            }
+        } else {
+            listOf(
+                CurrencyEntity(1L, "YER"),
+                CurrencyEntity(2L, "SAR"),
+                CurrencyEntity(3L, "USD")
+            )
+        }
+
+        require(currencies.map { it.id }.distinct().size == currencies.size) {
+            "توجد عملات مكررة في النسخة"
+        }
+        require(
+            currencies.any { it.id == 1L && it.code == "YER" } &&
+            currencies.any { it.id == 2L && it.code == "SAR" } &&
+            currencies.any { it.id == 3L && it.code == "USD" }
+        ) {
+            "بيانات العملات غير مكتملة"
+        }
+
+        require(entries.all { entry -> currencies.any { it.id == entry.currencyId } }) {
+            "توجد عملية مرتبطة بعملة غير موجودة"
+        }
+
+        require(entries.all { it.amount > 0L }) {
+            "توجد مبالغ غير صالحة في النسخة الاحتياطية"
+        }
+        require(entries.all { it.type == 1 || it.type == -1 }) {
+            "توجد أنواع عمليات غير معروفة في النسخة الاحتياطية"
+        }
+
+        dao.restoreAll(customers, entries, currencies)
+
+        if (root.has("settings")) {
+            val settings = root.getJSONObject("settings")
+            AppSettings.restoreBackupSettings(settings)
+        }
     }
 
+
     suspend fun exportTo(context: Context, dao: LedgerDao, uri: Uri) {
-        val json = toJson(dao)
+        val root = JSONObject(toJson(dao))
+        val entries = root.getJSONArray("entries")
+
         withContext(Dispatchers.IO) {
-            context.contentResolver.openOutputStream(uri, "wt")?.use {
-                it.write(json.toByteArray(Charsets.UTF_8))
-            } ?: error("cannot open file")
+            val attachments = mutableListOf<Pair<String, ByteArray>>()
+
+            for (i in 0 until entries.length()) {
+                val item = entries.getJSONObject(i)
+                if (item.isNull("attachmentUri")) continue
+
+                val source = Uri.parse(item.getString("attachmentUri"))
+                val mime = context.contentResolver.getType(source).orEmpty()
+                val ext = when (mime.lowercase()) {
+                    "image/png" -> "png"
+                    "image/webp" -> "webp"
+                    "image/gif" -> "gif"
+                    else -> "jpg"
+                }
+
+                val name = "attachments/${item.getLong("id")}.$ext"
+                val data = context.contentResolver.openInputStream(source)?.use {
+                    it.readBytes()
+                } ?: error("تعذر قراءة مرفق الحركة ${item.getLong("id")}")
+
+                item.put("attachmentUri", name)
+                attachments.add(name to data)
+            }
+
+            context.contentResolver.openOutputStream(uri, "wt")?.use { output ->
+                ZipOutputStream(output).use { zip ->
+                    zip.putNextEntry(ZipEntry("backup.json"))
+                    zip.write(root.toString().toByteArray(Charsets.UTF_8))
+                    zip.closeEntry()
+
+                    for ((name, data) in attachments) {
+                        zip.putNextEntry(ZipEntry(name))
+                        zip.write(data)
+                        zip.closeEntry()
+                    }
+                }
+            } ?: error("تعذر إنشاء ملف النسخة الاحتياطية")
         }
+
         AppSettings.setLastBackup(System.currentTimeMillis())
     }
 
     suspend fun importFrom(context: Context, dao: LedgerDao, uri: Uri) {
-        val text = withContext(Dispatchers.IO) {
+        val bytes = withContext(Dispatchers.IO) {
             context.contentResolver.openInputStream(uri)?.use {
-                it.readBytes().toString(Charsets.UTF_8)
-            } ?: error("cannot open file")
+                it.readBytes()
+            } ?: error("تعذر قراءة ملف النسخة الاحتياطية")
         }
-        fromJson(dao, text)
+
+        if (bytes.size >= 4 && bytes[0] == 0x50.toByte() && bytes[1] == 0x4B.toByte()) {
+            withContext(Dispatchers.IO) {
+                var json: String? = null
+                val restored = mutableMapOf<String, File>()
+                val directory = File(context.filesDir, "attachments")
+                if (!directory.exists()) directory.mkdirs()
+
+                ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+                    while (true) {
+                        val entry = zip.nextEntry ?: break
+                        val name = entry.name
+
+                        val safeName = name == "backup.json" ||
+                            (name.startsWith("attachments/") &&
+                             name.substringAfter("attachments/").matches(
+                                 Regex("[A-Za-z0-9_-]+\\.(jpg|png|webp|gif)")
+                             ))
+                        require(safeName) {
+                            "اسم أو مسار ملف غير آمن داخل النسخة"
+                        }
+
+                        val data = zip.readBytes()
+
+                        if (!entry.isDirectory && name == "backup.json") {
+                            json = data.toString(Charsets.UTF_8)
+                        } else if (!entry.isDirectory && name.startsWith("attachments/")) {
+                            val filename = name.substringAfterLast('/')
+                            require(filename.isNotBlank()) { "اسم مرفق غير صالح" }
+                            val file = File(directory, filename)
+                            FileOutputStream(file).use { it.write(data) }
+                            restored[name] = file
+                        }
+                        zip.closeEntry()
+                    }
+                }
+
+                val text = json ?: error("ملف النسخة لا يحتوي على بيانات")
+                val root = JSONObject(text)
+                val entries = root.getJSONArray("entries")
+
+                for (i in 0 until entries.length()) {
+                    val item = entries.getJSONObject(i)
+                    if (item.isNull("attachmentUri")) continue
+
+                    val name = item.getString("attachmentUri")
+                    if (!name.startsWith("attachments/")) continue
+
+                    val file = restored[name] ?: error("أحد مرفقات النسخة غير موجود")
+                    val contentUri = androidx.core.content.FileProvider.getUriForFile(
+                        context,
+                        "${context.packageName}.files",
+                        file
+                    )
+                    item.put("attachmentUri", contentUri.toString())
+                }
+
+                fromJson(dao, root.toString())
+            }
+        } else {
+            fromJson(dao, bytes.toString(Charsets.UTF_8))
+        }
     }
+
 }

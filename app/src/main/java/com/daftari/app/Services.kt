@@ -40,6 +40,8 @@ import java.util.concurrent.TimeUnit
 
 const val CHANNEL_DUE = "due_reminders"
 private const val NOTIFICATION_DUE_ID = 1001
+private const val CHANNEL_DRIVE = "drive_sync"
+private const val NOTIFICATION_DRIVE_ID = 1002
 private const val WORK_DUE = "due_reminders"
 private const val WORK_DRIVE = "drive_backup"
 
@@ -49,7 +51,14 @@ fun createNotificationChannel(context: Context) {
         context.getString(R.string.reminders),
         NotificationManager.IMPORTANCE_DEFAULT
     ).apply { description = context.getString(R.string.reminders_desc) }
-    context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
+    val manager = context.getSystemService(NotificationManager::class.java)
+    manager?.createNotificationChannel(channel)
+    val driveChannel = NotificationChannel(
+        CHANNEL_DRIVE,
+        "مزامنة Google Drive",
+        NotificationManager.IMPORTANCE_DEFAULT
+    ).apply { description = "إشعار عند اكتمال النسخ الاحتياطي بنجاح" }
+    manager?.createNotificationChannel(driveChannel)
 }
 
 fun showDueNotification(context: Context, items: List<DueItem>) {
@@ -87,6 +96,28 @@ fun showDueNotification(context: Context, items: List<DueItem>) {
         NotificationManagerCompat.from(context).notify(NOTIFICATION_DUE_ID, notification)
     } catch (e: SecurityException) {
         // المستخدم رفض إذن الإشعارات
+    }
+}
+
+
+fun showDriveSyncNotification(context: Context) {
+    if (Build.VERSION.SDK_INT >= 33 &&
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+        != PackageManager.PERMISSION_GRANTED
+    ) return
+
+    val notification = NotificationCompat.Builder(context, CHANNEL_DRIVE)
+        .setSmallIcon(android.R.drawable.stat_sys_upload_done)
+        .setContentTitle("تمت المزامنة")
+        .setContentText("تم حفظ النسخة الاحتياطية على Google Drive بنجاح")
+        .setAutoCancel(true)
+        .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+        .build()
+
+    try {
+        NotificationManagerCompat.from(context).notify(NOTIFICATION_DRIVE_ID, notification)
+    } catch (e: SecurityException) {
+        // لا يتوقف النسخ الاحتياطي إذا كان إذن الإشعارات مرفوضاً.
     }
 }
 
@@ -213,8 +244,10 @@ class DriveBackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorke
         AppSettings.init(applicationContext)
         if (!AppSettings.driveAuto.value) return Result.success()
         return try {
-            val token = DriveSync.silentToken(applicationContext) ?: return Result.failure()
+            val token = DriveSync.silentToken(applicationContext) ?: return Result.retry()
             DriveSync.upload(token, Backup.toJson(Db.dao(applicationContext)))
+            createNotificationChannel(applicationContext)
+            showDriveSyncNotification(applicationContext)
             Result.success()
         } catch (e: Exception) {
             if (runAttemptCount < 3) Result.retry() else Result.failure()

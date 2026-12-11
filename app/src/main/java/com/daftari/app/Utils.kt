@@ -35,8 +35,7 @@ import kotlin.math.abs
 object AppInfo {
     const val DESIGNER_AR = "طارق البحراني"
     const val DESIGNER_EN = "Tariq Al-Bahrani"
-    const val PHONE = "967773704090"
-    const val EMAIL = "dr6ari9@gmail.com"
+    const val TELEGRAM = "https://t.me/mrb7rani"
 }
 
 // ======================= العملات =======================

@@ -568,6 +568,31 @@ fun LedgerScreen(dao: LedgerDao, customerId: Long, onBack: () -> Unit) {
             title = { Text(formatAmount(e.amount) + " • " + formatDate(e.date)) },
             text = {
                 Column {
+                    if (!e.attachmentUri.isNullOrBlank()) {
+                        TextButton(
+                            onClick = {
+                                val intent = android.content.Intent(
+                                    android.content.Intent.ACTION_VIEW
+                                ).apply {
+                                    setDataAndType(
+                                        android.net.Uri.parse(e.attachmentUri),
+                                        "image/*"
+                                    )
+                                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                                try {
+                                    context.startActivity(intent)
+                                } catch (_: Exception) {
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        "تعذر فتح الصورة",
+                                        android.widget.Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("عرض المرفق") }
+                    }
                     TextButton(
                         onClick = { editing = e; selected = null },
                         modifier = Modifier.fillMaxWidth()
@@ -591,7 +616,7 @@ fun LedgerScreen(dao: LedgerDao, customerId: Long, onBack: () -> Unit) {
             currencyId = currencyId,
             initialType = t,
             onDismiss = { newType = null },
-            onSave = { type, amount, date, due, note ->
+            onSave = { type, amount, date, due, note, attachmentUri ->
                 newType = null
                 scope.launch {
                     dao.insertEntry(
@@ -602,7 +627,8 @@ fun LedgerScreen(dao: LedgerDao, customerId: Long, onBack: () -> Unit) {
                             type = type,
                             date = date,
                             note = note,
-                            dueDate = due
+                            dueDate = due,
+                            attachmentUri = attachmentUri
                         )
                     )
                 }
@@ -620,12 +646,13 @@ fun LedgerScreen(dao: LedgerDao, customerId: Long, onBack: () -> Unit) {
             initialDate = e.date,
             initialDueDate = e.dueDate,
             initialNote = e.note,
+            initialAttachmentUri = e.attachmentUri,
             onDismiss = { editing = null },
-            onSave = { type, amount, date, due, note ->
+            onSave = { type, amount, date, due, note, attachmentUri ->
                 editing = null
                 scope.launch {
                     dao.updateEntry(
-                        e.copy(amount = amount, type = type, date = date, note = note, dueDate = due)
+                        e.copy(amount = amount, type = type, date = date, note = note, dueDate = due, attachmentUri = attachmentUri)
                     )
                 }
             }
@@ -765,7 +792,7 @@ fun LockScreen(security: SecurityStore, onUnlocked: () -> Unit) {
 
     fun recover() {
         when {
-            newPassword.length < 6 -> error = tooShort
+            newPassword.length < 4 || !newPassword.all { it.isDigit() } -> error = tooShort
             newPassword != confirmPassword -> error = mismatch
             else -> attempt({ security.resetPassword(answer, newPassword) }, wrongAnswer)
         }
@@ -806,7 +833,7 @@ fun LockScreen(security: SecurityStore, onUnlocked: () -> Unit) {
                 label = { Text(stringResource(R.string.password)) },
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Password,
+                    keyboardType = KeyboardType.NumberPassword
                     imeAction = ImeAction.Done
                 ),
                 keyboardActions = KeyboardActions(onDone = { unlock() }),
@@ -827,6 +854,9 @@ fun LockScreen(security: SecurityStore, onUnlocked: () -> Unit) {
             TextButton(onClick = { recovering = true; error = null }) {
                 Text(stringResource(R.string.forgot_password))
             }
+            Text("تطبيق دفتري", style = MaterialTheme.typography.bodyMedium)
+            Text("برمجة طارق البحراني", style = MaterialTheme.typography.bodySmall)
+            Text("الإصدار ${appVersion(context)}", style = MaterialTheme.typography.bodySmall)
         } else {
             Text(
                 security.question.orEmpty(),
@@ -842,20 +872,20 @@ fun LockScreen(security: SecurityStore, onUnlocked: () -> Unit) {
             )
             OutlinedTextField(
                 value = newPassword,
-                onValueChange = { newPassword = it; error = null },
+                onValueChange = { newPassword = it.filter(Char::isDigit); error = null },
                 label = { Text(stringResource(R.string.new_password)) },
                 visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
             OutlinedTextField(
                 value = confirmPassword,
-                onValueChange = { confirmPassword = it; error = null },
+                onValueChange = { confirmPassword = it.filter(Char::isDigit); error = null },
                 label = { Text(stringResource(R.string.confirm_password)) },
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Password,
+                    keyboardType = KeyboardType.NumberPassword
                     imeAction = ImeAction.Done
                 ),
                 keyboardActions = KeyboardActions(onDone = { recover() }),
