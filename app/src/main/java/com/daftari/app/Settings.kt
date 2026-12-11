@@ -137,7 +137,7 @@ private fun setLanguage(tag: String) {
     AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag))
 }
 
-private fun appVersion(context: Context): String = try {
+internal fun appVersion(context: Context): String = try {
     context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""
 } catch (e: Exception) {
     ""
