@@ -1,31 +1,30 @@
-name: Build Signed Release APK
+
+name: Build APK
 
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version name (example: 1.1.0)"
+        description: "Version (example 1.1.0)"
         required: true
         default: "1.1.0"
-        type: string
-      publish_release:
-        description: "Publish the APK in GitHub Releases"
-        required: true
-        default: false
+      release:
+        description: "Publish to Releases"
         type: boolean
+        default: true
 
 permissions:
   contents: write
 
 jobs:
-  build-release:
-    name: Build signed Release APK
+  build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Set up Java 17
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -38,10 +37,10 @@ jobs:
 
       - name: Install Android SDK packages
         run: |
-          yes | sdkmanager --licenses >/dev/null || true
+          yes | sdkmanager --licenses > /dev/null || true
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Restore and verify release keystore
+      - name: Restore signing key
         shell: bash
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -49,44 +48,52 @@ jobs:
           KEY_ALIAS: daftari
         run: |
           set -Eeuo pipefail
-          : "${KEYSTORE_BASE64:?Missing GitHub Secret: KEYSTORE_BASE64}"
-          : "${KEYSTORE_PASSWORD:?Missing GitHub Secret: KEYSTORE_PASSWORD}"
-          mkdir -p keystore
-          printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode --strict > keystore/daftari.p12
-          test -s keystore/daftari.p12
-          keytool -list -keystore keystore/daftari.p12 -storetype PKCS12 \
-            -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
-          chmod 600 keystore/daftari.p12
-          echo "Release keystore decoded and verified."
 
-      - name: Build signed APK
+          : "${KEYSTORE_BASE64:?KEYSTORE_BASE64 secret is missing}"
+          : "${KEYSTORE_PASSWORD:?KEYSTORE_PASSWORD secret is missing}"
+
+          mkdir -p keystore
+
+          printf '%s' "$KEYSTORE_BASE64" \
+            | tr -d '[:space:]' \
+            | base64 --decode > keystore/daftari.p12
+
+          test -s keystore/daftari.p12
+
+          keytool -list \
+            -keystore keystore/daftari.p12 \
+            -storetype PKCS12 \
+            -storepass "$KEYSTORE_PASSWORD" \
+            -alias "$KEY_ALIAS" > /dev/null
+
+          chmod 600 keystore/daftari.p12
+
+          echo "Signing key restored successfully."
+
+      - name: Build signed Release APK
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          KEY_ALIAS: daftari
           VERSION_NAME: ${{ inputs.version }}
-          VERSION_CODE: 7
+          VERSION_CODE: ${{ github.run_number }}
         run: |
           chmod +x ./gradlew
-          ./gradlew clean assembleRelease --no-daemon --stacktrace
+          ./gradlew assembleRelease --no-daemon --stacktrace
 
-      - name: Prepare APK
-        env:
-          APP_VERSION: ${{ inputs.version }}
-        run: cp app/build/outputs/apk/release/app-release.apk "Daftari-${APP_VERSION}-release.apk"
+      - name: Rename APK
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk \
+            "Daftari-${{ inputs.version }}.apk"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Daftari-${{ inputs.version }}-release
-          path: Daftari-*-release.apk
-          if-no-files-found: error
-          retention-days: 14
+          name: Daftari-${{ inputs.version }}
+          path: Daftari-*.apk
 
-      - name: Publish GitHub Release
-        if: ${{ inputs.publish_release }}
+      - name: Publish release
+        if: ${{ inputs.release }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ inputs.version }}
           name: Daftari ${{ inputs.version }}
-          files: Daftari-*-release.apk
+          files: Daftari-*.apk
