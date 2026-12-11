@@ -159,6 +159,25 @@ fun SettingsScreen(
     val lockEnabled by AppSettings.lockEnabled.collectAsState()
     val reminders by AppSettings.reminders.collectAsState()
     val driveAuto by AppSettings.driveAuto.collectAsState()
+    val hideBalances by AppSettings.hideBalances.collectAsState()
+    val customerSort by AppSettings.customerSort.collectAsState()
+    val backgroundUri by AppSettings.backgroundUri.collectAsState()
+
+    val backgroundLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+                AppSettings.setBackgroundUri(uri.toString())
+                Toast.makeText(context, "تم حفظ صورة الخلفية", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Toast.makeText(context, "تعذر حفظ صورة الخلفية", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
     val biometric = SettingsBridge.biometric()
     val countryCode = SettingsBridge.countryCode()
     val defaultCurrency = SettingsBridge.defaultCurrency()
@@ -388,7 +407,28 @@ fun SettingsScreen(
                     .let { if (it >= 0) countryLabels[it] else "+$countryCode" }
             ) { choice = SettingsChoice.COUNTRY }
 
-            // ---------- الأمان ----------
+            SettingsSwitchRow(
+            title = "إخفاء الأرصدة",
+            subtitle = "إخفاء المبالغ في الشاشة الرئيسية",
+            checked = hideBalances
+        ) { AppSettings.setHideBalances(it) }
+
+        val sortLabels = listOf("حسب الاسم", "حسب آخر عملية", "حسب المبلغ")
+        SettingsRow(
+            title = "ترتيب العملاء",
+            subtitle = sortLabels[customerSort.coerceIn(0, 2)]
+        ) {
+            AppSettings.setCustomerSort((customerSort + 1) % 3)
+        }
+
+        SettingsRow(
+            title = "صورة خلفية التطبيق",
+            subtitle = if (backgroundUri.isBlank()) "استخدام الخلفية الافتراضية" else "تم اختيار صورة مخصصة"
+        ) {
+            backgroundLauncher.launch(arrayOf("image/*"))
+        }
+
+        // ---------- الأمان ----------
             SettingsSection(stringResource(R.string.security))
             SettingsSwitchRow(
                 title = stringResource(R.string.app_lock),

@@ -284,6 +284,15 @@ object AppSettings {
     private val _lastSync = MutableStateFlow(0L)
     val lastSync: StateFlow<Long> = _lastSync
 
+    private val _hideBalances = MutableStateFlow(false)
+    val hideBalances: StateFlow<Boolean> = _hideBalances
+
+    private val _customerSort = MutableStateFlow(0)
+    val customerSort: StateFlow<Int> = _customerSort
+
+    private val _backgroundUri = MutableStateFlow("")
+    val backgroundUri: StateFlow<String> = _backgroundUri
+
     fun init(context: Context) {
         if (::prefs.isInitialized) return
         prefs = context.applicationContext.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -296,6 +305,9 @@ object AppSettings {
         _driveAuto.value = prefs.getBoolean("drive_auto", false)
         _lastBackup.value = prefs.getLong("last_backup", 0L)
         _lastSync.value = prefs.getLong("last_sync", 0L)
+        _hideBalances.value = prefs.getBoolean("hide_balances", false)
+        _customerSort.value = prefs.getInt("customer_sort", 0)
+        _backgroundUri.value = prefs.getString("background_uri", "") ?: ""
     }
 
     fun setTheme(v: Int) { prefs.edit().putInt("theme", v).apply(); _theme.value = v }
@@ -310,6 +322,9 @@ object AppSettings {
     fun setDriveAuto(v: Boolean) { prefs.edit().putBoolean("drive_auto", v).apply(); _driveAuto.value = v }
     fun setLastBackup(v: Long) { prefs.edit().putLong("last_backup", v).apply(); _lastBackup.value = v }
     fun setLastSync(v: Long) { prefs.edit().putLong("last_sync", v).apply(); _lastSync.value = v }
+    fun setHideBalances(v: Boolean) { prefs.edit().putBoolean("hide_balances", v).apply(); _hideBalances.value = v }
+    fun setCustomerSort(v: Int) { prefs.edit().putInt("customer_sort", v).apply(); _customerSort.value = v }
+    fun setBackgroundUri(v: String) { prefs.edit().putString("background_uri", v).apply(); _backgroundUri.value = v }
 
     /** لم تُنشأ نسخة (محلية أو Drive) منذ 7 أيام */
     val backupOverdue: Boolean

@@ -1,5 +1,10 @@
 package com.daftari.app
 
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.foundation.Image
+import android.net.Uri
+import android.graphics.BitmapFactory
 import android.os.SystemClock
 import android.view.WindowManager
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -120,6 +125,21 @@ fun HomeScreen(dao: LedgerDao, onOpenCustomer: (Long) -> Unit, onOpenSettings: (
     val snackbar = remember { SnackbarHostState() }
 
     val currencyId by AppSettings.currencyId.collectAsState()
+    val hideBalances by AppSettings.hideBalances.collectAsState()
+    val customerSort by AppSettings.customerSort.collectAsState()
+    val backgroundUri by AppSettings.backgroundUri.collectAsState()
+    val backgroundBitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(
+        initialValue = null, backgroundUri
+    ) {
+        value = if (backgroundUri.isBlank()) null else withContext(Dispatchers.IO) {
+            runCatching {
+                context.contentResolver.openInputStream(Uri.parse(backgroundUri))
+                    ?.use { BitmapFactory.decodeStream(it)?.asImageBitmap() }
+            }.getOrNull()
+        }
+    }
+
+
     val lastBackup by AppSettings.lastBackup.collectAsState()
     val lastSync by AppSettings.lastSync.collectAsState()
     val customers by remember(currencyId) { dao.customersWithBalance(currencyId) }
@@ -131,11 +151,15 @@ fun HomeScreen(dao: LedgerDao, onOpenCustomer: (Long) -> Unit, onOpenSettings: (
 
     val q = query.trim().toLatinDigits()
     val qDigits = q.filter { it in '0'..'9' }.trimStart('0')
-    val shown = if (q.isEmpty()) customers else customers.filter { c ->
+    val sortedCustomers = when (customerSort) {
+        1 -> customers.sortedByDescending { it.lastDate ?: 0L }
+        2 -> customers.sortedByDescending { kotlin.math.abs(it.balance) }
+        else -> customers.sortedBy { it.name.lowercase() }
+    }
+    val shown = if (q.isEmpty()) sortedCustomers else sortedCustomers.filter { c ->
         c.name.contains(q, ignoreCase = true) ||
             (qDigits.isNotEmpty() && c.phone.orEmpty().contains(qDigits))
     }
-
     val totalCredit = customers.filter { it.balance > 0 }.sumOf { it.balance }
     val totalDebit = -customers.filter { it.balance < 0 }.sumOf { it.balance }
     val net = totalCredit - totalDebit
@@ -163,7 +187,17 @@ fun HomeScreen(dao: LedgerDao, onOpenCustomer: (Long) -> Unit, onOpenSettings: (
         },
         snackbarHost = { SnackbarHost(snackbar) }
     ) { padding ->
-        LazyColumn(
+        Box(Modifier.fillMaxSize()) {
+            backgroundBitmap?.let { bitmap ->
+                Image(
+                    bitmap = bitmap,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                    alpha = 0.20f
+                )
+            }
+            LazyColumn(
             contentPadding = PaddingValues(
                 top = padding.calculateTopPadding(),
                 bottom = padding.calculateBottomPadding() + 96.dp
@@ -179,15 +213,15 @@ fun HomeScreen(dao: LedgerDao, onOpenCustomer: (Long) -> Unit, onOpenSettings: (
                 ) {
                     Row(Modifier.padding(vertical = 16.dp, horizontal = 8.dp)) {
                         SummaryCell(
-                            stringResource(R.string.total_credit), formatAmount(totalCredit),
+                            stringResource(R.string.total_credit), if (hideBalances) "••••••" else formatAmount(totalCredit),
                             creditColor(), Modifier.weight(1f)
                         )
                         SummaryCell(
-                            stringResource(R.string.total_debit), formatAmount(totalDebit),
+                            stringResource(R.string.total_debit), if (hideBalances) "••••••" else formatAmount(totalDebit),
                             debitColor(), Modifier.weight(1f)
                         )
                         SummaryCell(
-                            stringResource(R.string.net), arrowAmount(net),
+                            stringResource(R.string.net), if (hideBalances) "••••••" else arrowAmount(net),
                             balanceColor(net), Modifier.weight(1f)
                         )
                     }
@@ -269,7 +303,7 @@ fun HomeScreen(dao: LedgerDao, onOpenCustomer: (Long) -> Unit, onOpenSettings: (
                                 }
                             }
                             Text(
-                                arrowAmount(c.balance),
+                                if (hideBalances) "••••••" else arrowAmount(c.balance),
                                 color = balanceColor(c.balance),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
@@ -282,6 +316,7 @@ fun HomeScreen(dao: LedgerDao, onOpenCustomer: (Long) -> Unit, onOpenSettings: (
         }
     }
 
+        }
     if (showAdd) CustomerDialog(
         initialName = "",
         initialPhone = null,
