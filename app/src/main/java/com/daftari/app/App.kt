@@ -1,5 +1,10 @@
 package com.daftari.app
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+
 import android.Manifest
 import android.app.Application
 import android.content.pm.PackageManager
@@ -52,7 +57,10 @@ class DaftariApp : Application() {
     override fun onCreate() {
         super.onCreate()
         AppSettings.init(this)
-        // لا تُجدول إشعارات استحقاق تلقائية في الخلفية حسب إعدادات التطبيق.
+        // أي تغيير في العمليات (إضافة، تعديل، حذف، استرجاع) يعيد جدولة تنبيهات السداد
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            Db.dao(this@DaftariApp).dueAlarms().collect { DueAlarms.sync(this@DaftariApp, it) }
+        }
         if (AppSettings.driveAuto.value) setDriveAutoBackup(this, true)
 
         ProcessLifecycleOwner.get().lifecycle.addObserver(LifecycleEventObserver { _, event ->
@@ -139,6 +147,18 @@ private val LightColors = lightColorScheme(
     surface = Color(0xFFFFFFFF),
     onSurface = Color(0xFF171D1A),
     surfaceVariant = Color(0xFFDBE5DE),
+    onSurfaceVariant = Color(0xFF3F4945),
+    onSecondary = Color.White,
+    onSecondaryContainer = Color(0xFF092017),
+    tertiary = Color(0xFF3E6374),
+    outline = Color(0xFF6F7974),
+    outlineVariant = Color(0xFFBFC9C3),
+    surfaceTint = Color(0xFF0B6B53),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFF2F6F3),
+    surfaceContainer = Color(0xFFECF2EE),
+    surfaceContainerHigh = Color(0xFFE6EDE9),
+    surfaceContainerHighest = Color(0xFFE0E8E3),
     error = Color(0xFFC62828)
 )
 
@@ -154,6 +174,18 @@ private val DarkColors = darkColorScheme(
     surface = Color(0xFF171D1A),
     onSurface = Color(0xFFDEE4E0),
     surfaceVariant = Color(0xFF3F4945),
+    onSurfaceVariant = Color(0xFFBFC9C3),
+    onSecondary = Color(0xFF1E352B),
+    onSecondaryContainer = Color(0xFFCEE9DB),
+    tertiary = Color(0xFFA6CCE0),
+    outline = Color(0xFF89938D),
+    outlineVariant = Color(0xFF3F4945),
+    surfaceTint = Color(0xFF6FDBB8),
+    surfaceContainerLowest = Color(0xFF0A0F0D),
+    surfaceContainerLow = Color(0xFF171D1A),
+    surfaceContainer = Color(0xFF1B211E),
+    surfaceContainerHigh = Color(0xFF252B28),
+    surfaceContainerHighest = Color(0xFF303633),
     error = Color(0xFFEF9A9A)
 )
 
@@ -191,6 +223,8 @@ fun balanceColor(balance: Long): Color = if (balance >= 0) creditColor() else de
 
 sealed interface Screen {
     data object Home : Screen
+    data object Customers : Screen
+    data object Reports : Screen
     data object Settings : Screen
     data object About : Screen
     data class Ledger(val customerId: Long) : Screen
@@ -213,6 +247,13 @@ fun AppNavigation() {
         return
     }
 
+    // الاشتراك عند أول تشغيل (بعد فتح القفل إن كان مفعلاً)
+    val userName by AppSettings.userName.collectAsState()
+    if (userName.isBlank()) {
+        RegisterScreen(security = security)
+        return
+    }
+
     val screen = Nav.screen
 
     BackHandler(enabled = screen != Screen.Home) {
@@ -225,6 +266,13 @@ fun AppNavigation() {
             onOpenCustomer = { Nav.screen = Screen.Ledger(it) },
             onOpenSettings = { Nav.screen = Screen.Settings }
         )
+
+        Screen.Customers -> CustomersScreen(
+            dao = dao,
+            onOpenCustomer = { Nav.screen = Screen.Ledger(it) }
+        )
+
+        Screen.Reports -> ReportsScreen(dao = dao)
 
         Screen.Settings -> SettingsScreen(
             dao = dao,
