@@ -1,5 +1,8 @@
 package com.daftari.app
 
+import androidx.compose.runtime.remember
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.material3.TimePicker
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -195,6 +198,7 @@ fun EntryDialog(
     var amountError by rememberSaveable { mutableStateOf(false) }
     var pickDate by rememberSaveable { mutableStateOf(false) }
     var pickDue by rememberSaveable { mutableStateOf(false) }
+    var pendingDue by rememberSaveable { mutableStateOf<Long?>(null) }
 
     var attachmentUri by rememberSaveable {
         mutableStateOf(initialAttachmentUri)
@@ -264,7 +268,7 @@ fun EntryDialog(
                     OutlinedButton(onClick = { pickDue = true }, modifier = Modifier.weight(1f)) {
                         Text(
                             stringResource(R.string.due_date) + ": " +
-                                (dueDate?.let { formatDate(it) } ?: stringResource(R.string.no_due_date))
+                                (dueDate?.let { formatDateTime(it) } ?: stringResource(R.string.no_due_date))
                         )
                     }
                     if (dueDate != null) {
@@ -275,6 +279,15 @@ fun EntryDialog(
                     }
                 }
 
+                dueDate?.let { due ->
+                    if (due <= System.currentTimeMillis()) {
+                        Text(stringResource(R.string.due_passed), color = DebitRed)
+                    } else if (!DueAlarms.canBeExact(context)) {
+                        TextButton(onClick = { DueAlarms.openExactSettings(context) }) {
+                            Text(stringResource(R.string.allow_exact_alarm))
+                        }
+                    }
+                }
 
                 OutlinedButton(
                     onClick = { attachmentPicker.launch(arrayOf("image/*")) },
@@ -331,8 +344,23 @@ fun EntryDialog(
         DatePickDialog(
             initial = dueDate ?: System.currentTimeMillis(),
             onDismiss = { pickDue = false },
-            onPick = { dueDate = it }
+            onPick = { pendingDue = it }
         )
+    }
+    pendingDue?.let { day ->
+        TimePickDialog(
+            initial = dueDate ?: System.currentTimeMillis(),
+            onDismiss = { pendingDue = null }
+        ) { hour, minute ->
+            dueDate = Calendar.getInstance().apply {
+                timeInMillis = day
+                set(Calendar.HOUR_OF_DAY, hour)
+                set(Calendar.MINUTE, minute)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+            pendingDue = null
+        }
     }
 }
 
@@ -400,6 +428,26 @@ fun DatePickDialog(
     ) {
         DatePicker(state = state)
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TimePickDialog(initial: Long, onDismiss: () -> Unit, onPick: (Int, Int) -> Unit) {
+    val start = remember { Calendar.getInstance().apply { timeInMillis = initial } }
+    val state = rememberTimePickerState(
+        initialHour = start.get(Calendar.HOUR_OF_DAY),
+        initialMinute = start.get(Calendar.MINUTE),
+        is24Hour = false
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.alarm_time)) },
+        text = { TimePicker(state = state) },
+        confirmButton = {
+            TextButton(onClick = { onPick(state.hour, state.minute) }) { Text(stringResource(R.string.ok)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
+    )
 }
 
 // ======================= نافذة التأكيد =======================
