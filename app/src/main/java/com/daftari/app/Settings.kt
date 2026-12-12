@@ -118,7 +118,7 @@ private object SettingsBridge {
 
 // ======================= أنواع داخلية =======================
 
-private enum class SettingsChoice { THEME, LANGUAGE, CURRENCY, COUNTRY }
+private enum class SettingsChoice { THEME, LANGUAGE, CURRENCY, COUNTRY, SORT }
 private enum class SettingsSecurity { SETUP, DISABLE, PASSWORD, QUESTION }
 private enum class SettingsConfirm { FILE_RESTORE, DRIVE_RESTORE }
 private enum class SettingsDrive { UPLOAD, RESTORE, AUTO }
@@ -174,9 +174,9 @@ fun SettingsScreen(
                     uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
                 )
                 AppSettings.setBackgroundUri(uri.toString())
-                Toast.makeText(context, "تم حفظ صورة الخلفية", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.background_saved), Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
-                Toast.makeText(context, "تعذر حفظ صورة الخلفية", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.background_failed), Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -191,6 +191,9 @@ fun SettingsScreen(
     var confirm by rememberSaveable { mutableStateOf<SettingsConfirm?>(null) }
     var pendingDrive by rememberSaveable { mutableStateOf<SettingsDrive?>(null) }
     var bioUnavailable by rememberSaveable { mutableStateOf(false) }
+    var editProfile by rememberSaveable { mutableStateOf(false) }
+    val userName by AppSettings.userName.collectAsState()
+    val userPhone by AppSettings.userPhone.collectAsState()
     var busy by rememberSaveable { mutableStateOf(false) }
 
     fun toast(@StringRes id: Int) = Toast.makeText(context, id, Toast.LENGTH_SHORT).show()
@@ -331,9 +334,14 @@ fun SettingsScreen(
                     }
                 }
             }
-            .addOnFailureListener {
+            .addOnFailureListener { e ->
                 busy = false
-                toast(R.string.error)
+                val code = (e as? com.google.android.gms.common.api.ApiException)?.statusCode
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.google_sign_in_failed, code?.toString() ?: "-"),
+                    Toast.LENGTH_LONG
+                ).show()
             }
     }
 
@@ -385,8 +393,13 @@ fun SettingsScreen(
         ) {
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
 
+            // ---------- الحساب ----------
+            SettingsSection(stringResource(R.string.account))
+            SettingsRow(title = userName, subtitle = userPhone) { editProfile = true }
+            HorizontalDivider()
+
             // ---------- المظهر واللغة ----------
-            SettingsSection(stringResource(R.string.theme))
+            SettingsSection(stringResource(R.string.appearance))
             SettingsRow(
                 title = stringResource(R.string.theme),
                 subtitle = themeLabels[theme.coerceIn(0, 2)]
@@ -395,6 +408,17 @@ fun SettingsScreen(
                 title = stringResource(R.string.language),
                 subtitle = if (language == "en") languageLabels[1] else languageLabels[0]
             ) { choice = SettingsChoice.LANGUAGE }
+            SettingsRow(
+                title = stringResource(R.string.background_image),
+                subtitle = stringResource(
+                    if (backgroundUri.isBlank()) R.string.background_default else R.string.background_custom
+                )
+            ) { backgroundLauncher.launch(arrayOf("image/*")) }
+            if (backgroundUri.isNotBlank()) {
+                SettingsRow(title = stringResource(R.string.background_reset)) {
+                    AppSettings.setBackgroundUri("")
+                }
+            }
             HorizontalDivider()
 
             // ---------- عام ----------
@@ -408,29 +432,20 @@ fun SettingsScreen(
                 subtitle = COUNTRY_CODES.indexOf(countryCode)
                     .let { if (it >= 0) countryLabels[it] else "+$countryCode" }
             ) { choice = SettingsChoice.COUNTRY }
-
+            SettingsRow(
+                title = stringResource(R.string.sort_customers),
+                subtitle = stringResource(
+                    listOf(R.string.sort_name, R.string.sort_recent, R.string.sort_amount)[customerSort.coerceIn(0, 2)]
+                )
+            ) { choice = SettingsChoice.SORT }
             SettingsSwitchRow(
-            title = "إخفاء الأرصدة",
-            subtitle = "إخفاء المبالغ في الشاشة الرئيسية",
-            checked = hideBalances
-        ) { AppSettings.setHideBalances(it) }
+                title = stringResource(R.string.hide_balances),
+                subtitle = stringResource(R.string.hide_balances_desc),
+                checked = hideBalances
+            ) { AppSettings.setHideBalances(it) }
+            HorizontalDivider()
 
-        val sortLabels = listOf("حسب الاسم", "حسب آخر عملية", "حسب المبلغ")
-        SettingsRow(
-            title = "ترتيب العملاء",
-            subtitle = sortLabels[customerSort.coerceIn(0, 2)]
-        ) {
-            AppSettings.setCustomerSort((customerSort + 1) % 3)
-        }
-
-        SettingsRow(
-            title = "صورة خلفية التطبيق",
-            subtitle = if (backgroundUri.isBlank()) "استخدام الخلفية الافتراضية" else "تم اختيار صورة مخصصة"
-        ) {
-            backgroundLauncher.launch(arrayOf("image/*"))
-        }
-
-        // ---------- الأمان ----------
+            // ---------- الأمان ----------
             SettingsSection(stringResource(R.string.security))
             SettingsSwitchRow(
                 title = stringResource(R.string.app_lock),
@@ -439,7 +454,10 @@ fun SettingsScreen(
             ) { on ->
                 when {
                     !on -> secDialog = SettingsSecurity.DISABLE
-                    security.isSet -> SettingsBridge.setLockEnabled(true)
+                    security.isSet -> {
+                        Session.unlocked = true
+                        SettingsBridge.setLockEnabled(true)
+                    }
                     else -> secDialog = SettingsSecurity.SETUP
                 }
             }
@@ -554,6 +572,17 @@ fun SettingsScreen(
             onDismiss = { choice = null }
         ) { SettingsBridge.setCountryCode(COUNTRY_CODES[it]); choice = null }
 
+        SettingsChoice.SORT -> ChoiceDialog(
+            title = stringResource(R.string.sort_customers),
+            options = listOf(
+                stringResource(R.string.sort_name),
+                stringResource(R.string.sort_recent),
+                stringResource(R.string.sort_amount)
+            ),
+            selected = customerSort,
+            onDismiss = { choice = null }
+        ) { AppSettings.setCustomerSort(it); choice = null }
+
         null -> {}
     }
 
@@ -587,6 +616,8 @@ fun SettingsScreen(
 
         null -> {}
     }
+
+    if (editProfile) ProfileDialog(onDismiss = { editProfile = false })
 
     if (bioUnavailable) {
         InfoDialog(
@@ -740,17 +771,6 @@ private fun SecurityDialog(
     var answer by rememberSaveable { mutableStateOf("") }
     var error by rememberSaveable { mutableStateOf<Int?>(null) }
 
-    val predefinedQuestions = listOf(
-        "ما اسم أول مدرسة درست فيها؟",
-        "ما اسم مدينتك التي ولدت فيها؟",
-        "ما اسم صديق طفولتك؟",
-        "ما اسم أول معلم لك؟"
-    )
-    var customQuestion by rememberSaveable {
-        mutableStateOf(question.isNotBlank() && question !in predefinedQuestions)
-    }
-    var questionMenuExpanded by rememberSaveable { mutableStateOf(false) }
-
     val filled = (!askCurrent || current.isNotEmpty()) &&
         (!askNew || (newPass.isNotEmpty() && confirmPass.isNotEmpty())) &&
         (!askQuestion || (question.isNotBlank() && answer.isNotBlank()))
@@ -780,44 +800,7 @@ private fun SecurityDialog(
                     PasswordField(confirmPass, { confirmPass = it; error = null }, R.string.confirm_password)
                 }
                 if (askQuestion) {
-                        TextButton(onClick = { questionMenuExpanded = true }) {
-                            Text(
-                                if (customQuestion) "كتابة سؤال مخصص"
-                                else question.ifBlank { "اختر سؤالاً جاهزاً" }
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = questionMenuExpanded,
-                            onDismissRequest = { questionMenuExpanded = false }
-                        ) {
-                            predefinedQuestions.forEach { item ->
-                                DropdownMenuItem(
-                                    text = { Text(item) },
-                                    onClick = {
-                                        question = item
-                                        customQuestion = false
-                                        questionMenuExpanded = false
-                                    }
-                                )
-                            }
-                            DropdownMenuItem(
-                                text = { Text("كتابة سؤال مخصص") },
-                                onClick = {
-                                    question = ""
-                                    customQuestion = true
-                                    questionMenuExpanded = false
-                                }
-                            )
-                        }
-                        if (customQuestion) {
-                            OutlinedTextField(
-                                value = question,
-                                onValueChange = { question = it },
-                                label = { Text(stringResource(R.string.secret_question)) },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
+                    QuestionPicker(question) { question = it }
                     OutlinedTextField(
                         value = answer,
                         onValueChange = { answer = it },
@@ -848,6 +831,7 @@ private fun SecurityDialog(
                         val success = when (kind) {
                             SettingsSecurity.SETUP -> {
                                 SettingsBridge.setup(security, newPass, question.trim(), answer.trim())
+                                Session.unlocked = true
                                 SettingsBridge.setLockEnabled(true)
                                 true
                             }
