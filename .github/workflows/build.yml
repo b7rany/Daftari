@@ -6,7 +6,7 @@ on:
       version:
         description: "Version name (example: 1.1.0)"
         required: true
-        default: "1.1.0"
+        default: "1.3.0"
         type: string
       publish_release:
         description: "Publish the APK in GitHub Releases"

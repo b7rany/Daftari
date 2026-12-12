@@ -4,6 +4,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.Image
 import android.net.Uri
+import android.content.Context
+import androidx.compose.ui.graphics.ImageBitmap
+import java.io.InputStream
 import android.graphics.BitmapFactory
 import android.os.SystemClock
 import android.view.WindowManager
@@ -25,6 +28,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
@@ -59,19 +63,32 @@ fun arrowAmount(minor: Long): String =
 fun ChoiceRow(
     options: List<Pair<Long, String>>,
     selected: Long,
-    onSelect: (Long) -> Unit
+    onSelect: (Long) -> Unit,
+    trailing: @Composable () -> Unit = {}
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
         options.forEach { (value, label) ->
             FilterChip(
                 selected = selected == value,
                 onClick = { onSelect(value) },
-                label = { Text(label, maxLines = 1) }
+                label = {
+                    Text(
+                        label,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                },
+                modifier = Modifier.weight(1f)
             )
         }
+        trailing()
     }
 }
 
@@ -115,225 +132,22 @@ fun SummaryCell(label: String, amount: String, color: Color, modifier: Modifier 
     }
 }
 
-// ======================= الشاشة الرئيسية =======================
+// ======================= خلفية الشاشة =======================
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun HomeScreen(dao: LedgerDao, onOpenCustomer: (Long) -> Unit, onOpenSettings: () -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val snackbar = remember { SnackbarHostState() }
+/** صورة المستخدم إن وُجدت وأمكنت قراءتها، وإلا الخلفية الافتراضية. تُصغَّر لتجنب نفاد الذاكرة */
+fun loadBackground(context: Context, uri: String): ImageBitmap? {
+    fun decode(open: () -> InputStream?): ImageBitmap? = runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        open()?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 2048) sample *= 2
+        val options = BitmapFactory.Options().apply { inSampleSize = sample }
+        open()?.use { BitmapFactory.decodeStream(it, null, options) }?.asImageBitmap()
+    }.getOrNull()
 
-    val currencyId by AppSettings.currencyId.collectAsState()
-    val hideBalances by AppSettings.hideBalances.collectAsState()
-    val customerSort by AppSettings.customerSort.collectAsState()
-    val backgroundUri by AppSettings.backgroundUri.collectAsState()
-    val backgroundBitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(
-        initialValue = null, backgroundUri
-    ) {
-        value = if (backgroundUri.isBlank()) null else withContext(Dispatchers.IO) {
-            runCatching {
-                context.contentResolver.openInputStream(Uri.parse(backgroundUri))
-                    ?.use { BitmapFactory.decodeStream(it)?.asImageBitmap() }
-            }.getOrNull()
-        }
-    }
-
-
-    val lastBackup by AppSettings.lastBackup.collectAsState()
-    val lastSync by AppSettings.lastSync.collectAsState()
-    val customers by remember(currencyId) { dao.customersWithBalance(currencyId) }
-        .collectAsState(initial = emptyList())
-
-    var query by rememberSaveable { mutableStateOf("") }
-    var showAdd by remember { mutableStateOf(false) }
-    val nameExists = stringResource(R.string.name_exists)
-
-    val q = query.trim().toLatinDigits()
-    val qDigits = q.filter { it in '0'..'9' }.trimStart('0')
-    val sortedCustomers = when (customerSort) {
-        1 -> customers.sortedByDescending { it.lastDate ?: 0L }
-        2 -> customers.sortedByDescending { kotlin.math.abs(it.balance) }
-        else -> customers.sortedBy { it.name.lowercase() }
-    }
-    val shown = if (q.isEmpty()) sortedCustomers else sortedCustomers.filter { c ->
-        c.name.contains(q, ignoreCase = true) ||
-            (qDigits.isNotEmpty() && c.phone.orEmpty().contains(qDigits))
-    }
-    val totalCredit = customers.filter { it.balance > 0 }.sumOf { it.balance }
-    val totalDebit = -customers.filter { it.balance < 0 }.sumOf { it.balance }
-    val net = totalCredit - totalDebit
-    val overdue = customers.isNotEmpty() &&
-        System.currentTimeMillis() - maxOf(lastBackup, lastSync) > 7L * 24 * 60 * 60 * 1000
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.app_name), fontWeight = FontWeight.Bold) },
-                actions = {
-                    ThemeToggle()
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Default.Settings, stringResource(R.string.settings))
-                    }
-                }
-            )
-        },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { showAdd = true },
-                icon = { Icon(Icons.Default.Add, null) },
-                text = { Text(stringResource(R.string.add_customer)) }
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbar) }
-    ) { padding ->
-        Box(Modifier.fillMaxSize()) {
-            backgroundBitmap?.let { bitmap ->
-                Image(
-                    bitmap = bitmap,
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop,
-                    alpha = 0.20f
-                )
-            }
-            LazyColumn(
-            contentPadding = PaddingValues(
-                top = padding.calculateTopPadding(),
-                bottom = padding.calculateBottomPadding() + 96.dp
-            )
-        ) {
-            // بطاقة الملخص
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer
-                    )
-                ) {
-                    Row(Modifier.padding(vertical = 16.dp, horizontal = 8.dp)) {
-                        SummaryCell(
-                            stringResource(R.string.total_credit), if (hideBalances) "••••••" else formatAmount(totalCredit),
-                            creditColor(), Modifier.weight(1f)
-                        )
-                        SummaryCell(
-                            stringResource(R.string.total_debit), if (hideBalances) "••••••" else formatAmount(totalDebit),
-                            debitColor(), Modifier.weight(1f)
-                        )
-                        SummaryCell(
-                            stringResource(R.string.net), if (hideBalances) "••••••" else arrowAmount(net),
-                            balanceColor(net), Modifier.weight(1f)
-                        )
-                    }
-                }
-            }
-
-            // العملات
-            item {
-                ChoiceRow(
-                    options = CURRENCY_IDS.map { it to stringResource(currencyLabel(it)) },
-                    selected = currencyId,
-                    onSelect = { AppSettings.setCurrency(it) }
-                )
-            }
-
-            // تذكير النسخ الاحتياطي
-            if (overdue) item {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                        .clickable { onOpenSettings() },
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer
-                    )
-                ) {
-                    Text(
-                        stringResource(R.string.backup_reminder),
-                        modifier = Modifier.padding(16.dp),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-            }
-
-            // البحث
-            item {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = { Text(stringResource(R.string.search)) },
-                    leadingIcon = { Icon(Icons.Default.Search, null) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-                )
-            }
-
-            if (customers.isEmpty()) item {
-                Text(
-                    stringResource(R.string.empty_customers),
-                    modifier = Modifier.fillMaxWidth().padding(32.dp),
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.bodyLarge
-                )
-            }
-
-            items(shown, key = { it.id }) { c ->
-                ListItem(
-                    modifier = Modifier.clickable { onOpenCustomer(c.id) },
-                    leadingContent = { Avatar(c.name) },
-                    headlineContent = {
-                        Text(c.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    },
-                    supportingContent = {
-                        val sub = c.lastDate?.let { formatDate(it) } ?: displayPhone(c.phone)
-                        if (sub.isNotEmpty()) Text(sub)
-                    },
-                    trailingContent = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            val phone = c.phone
-                            if (!phone.isNullOrBlank()) {
-                                IconButton(onClick = { dial(context, phone) }) {
-                                    Icon(Icons.Default.Call, stringResource(R.string.call))
-                                }
-                                IconButton(onClick = { openWhatsApp(context, phone, "") }) {
-                                    Icon(
-                                        Icons.AutoMirrored.Filled.Send,
-                                        stringResource(R.string.whatsapp)
-                                    )
-                                }
-                            }
-                            Text(
-                                if (hideBalances) "••••••" else arrowAmount(c.balance),
-                                color = balanceColor(c.balance),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                )
-                HorizontalDivider()
-            }
-        }
-    }
-
-        }
-    if (showAdd) CustomerDialog(
-        initialName = "",
-        initialPhone = null,
-        isEdit = false,
-        onDismiss = { showAdd = false },
-        onSave = { name, phone ->
-            scope.launch {
-                try {
-                    val id = dao.insertCustomer(Customer(name = name, phone = phone))
-                    showAdd = false
-                    onOpenCustomer(id)
-                } catch (e: Exception) {
-                    snackbar.showSnackbar(nameExists)
-                }
-            }
-        }
-    )
+    val custom = if (uri.isBlank()) null
+    else decode { context.contentResolver.openInputStream(Uri.parse(uri)) }
+    return custom ?: decode { context.resources.openRawResource(R.drawable.yemeni_background) }
 }
 
 // ======================= كشف حساب العميل =======================
@@ -359,6 +173,8 @@ fun LedgerScreen(dao: LedgerDao, customerId: Long, onBack: () -> Unit) {
     var editCustomer by remember { mutableStateOf(false) }
     var confirmClose by remember { mutableStateOf(false) }
     var confirmDeleteCustomer by remember { mutableStateOf(false) }
+    var shareDialog by remember { mutableStateOf(false) }
+    var oldestFirst by rememberSaveable { mutableStateOf(false) }
 
     val carried = stringResource(R.string.carried_balance)
     val nameExists = stringResource(R.string.name_exists)
@@ -389,15 +205,8 @@ fun LedgerScreen(dao: LedgerDao, customerId: Long, onBack: () -> Unit) {
                     }
                 },
                 actions = {
-                    IconButton(onClick = {
-                        customer?.let {
-                            openWhatsApp(
-                                context, it.phone,
-                                buildStatementText(context, it, currencyId, entries)
-                            )
-                        }
-                    }) {
-                        Icon(Icons.Default.Share, stringResource(R.string.share_whatsapp))
+                    IconButton(onClick = { shareDialog = true }) {
+                        Icon(Icons.Default.Share, stringResource(R.string.share_statement))
                     }
                     Box {
                         IconButton(onClick = { menu = true }) {
@@ -405,21 +214,15 @@ fun LedgerScreen(dao: LedgerDao, customerId: Long, onBack: () -> Unit) {
                         }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.export_pdf)) },
-                                onClick = {
-                                    menu = false
-                                    val c = customer ?: return@DropdownMenuItem
-                                    val list = entries
-                                    scope.launch {
-                                        val file = runCatching {
-                                            withContext(Dispatchers.IO) {
-                                                PdfExport.create(context, c, currencyId, list)
-                                            }
-                                        }.getOrNull()
-                                        if (file != null) sharePdf(context, file)
-                                        else snackbar.showSnackbar(errorMsg)
-                                    }
-                                }
+                                text = {
+                                    Text(
+                                        stringResource(
+                                            if (oldestFirst) R.string.show_newest_first
+                                            else R.string.show_oldest_first
+                                        )
+                                    )
+                                },
+                                onClick = { menu = false; oldestFirst = !oldestFirst }
                             )
                             val phone = customer?.phone
                             if (!phone.isNullOrBlank()) DropdownMenuItem(
@@ -476,29 +279,29 @@ fun LedgerScreen(dao: LedgerDao, customerId: Long, onBack: () -> Unit) {
         snackbarHost = { SnackbarHost(snackbar) }
     ) { padding ->
         LazyColumn(contentPadding = padding) {
-            // بطاقة الرصيد
+            // بطاقة الإجماليات
             item {
+                val credit = entries.filter { it.type > 0 }.sumOf { it.amount }
+                val debit = entries.filter { it.type < 0 }.sumOf { it.amount }
                 Card(
                     modifier = Modifier.fillMaxWidth().padding(16.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                     )
                 ) {
-                    Column(
-                        Modifier.fillMaxWidth().padding(16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(stringResource(R.string.balance), style = MaterialTheme.typography.labelLarge)
-                        Text(
-                            arrowAmount(balance),
-                            color = balanceColor(balance),
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold
+                    Row(Modifier.padding(vertical = 12.dp, horizontal = 8.dp)) {
+                        SummaryCell(
+                            stringResource(R.string.total_credit), formatAmount(credit),
+                            creditColor(), Modifier.weight(1f)
                         )
-                        Text(
-                            stringResource(if (balance >= 0) R.string.credit else R.string.debit) +
-                                " • " + stringResource(currencyLabel(currencyId)),
-                            style = MaterialTheme.typography.bodyMedium
+                        SummaryCell(
+                            stringResource(R.string.total_debit), formatAmount(debit),
+                            debitColor(), Modifier.weight(1f)
+                        )
+                        SummaryCell(
+                            stringResource(R.string.net) + " " +
+                                stringResource(if (balance >= 0) R.string.credit else R.string.debit),
+                            arrowAmount(balance), balanceColor(balance), Modifier.weight(1f)
                         )
                     }
                 }
@@ -506,7 +309,7 @@ fun LedgerScreen(dao: LedgerDao, customerId: Long, onBack: () -> Unit) {
 
             item {
                 ChoiceRow(
-                    options = CURRENCY_IDS.map { it to stringResource(currencyLabel(it)) },
+                    options = CURRENCY_IDS.map { it to currencyFlag(it) + " " + stringResource(currencyShortLabel(it)) },
                     selected = currencyId,
                     onSelect = { AppSettings.setCurrency(it) }
                 )
@@ -520,7 +323,10 @@ fun LedgerScreen(dao: LedgerDao, customerId: Long, onBack: () -> Unit) {
                 )
             }
 
-            itemsIndexed(entries, key = { _, e -> e.id }) { i, e ->
+            val ordered = if (oldestFirst) entries else entries.asReversed()
+            itemsIndexed(ordered, key = { _, e -> e.id }) { position, e ->
+                // موضع العملية في الترتيب الزمني، لحساب الرصيد التراكمي
+                val i = if (oldestFirst) position else entries.lastIndex - position
                 ListItem(
                     modifier = Modifier.combinedClickable(
                         onClick = { selected = e },
@@ -542,7 +348,7 @@ fun LedgerScreen(dao: LedgerDao, customerId: Long, onBack: () -> Unit) {
                             )
                             val due = e.dueDate
                             if (due != null) Text(
-                                stringResource(R.string.due_date) + ": " + formatDate(due),
+                                stringResource(R.string.due_date) + ": " + formatDateTime(due),
                                 color = MaterialTheme.colorScheme.primary
                             )
                         }
@@ -559,6 +365,59 @@ fun LedgerScreen(dao: LedgerDao, customerId: Long, onBack: () -> Unit) {
                 HorizontalDivider()
             }
         }
+    }
+
+    // ----- مشاركة الكشف -----
+    if (shareDialog) {
+        fun export(build: (Customer, List<LedgerEntry>) -> java.io.File) {
+            shareDialog = false
+            val c = customer ?: return
+            val list = entries
+            scope.launch {
+                val file = runCatching {
+                    withContext(Dispatchers.IO) { build(c, list) }
+                }.getOrNull()
+                if (file != null) StatementExport.share(context, file)
+                else snackbar.showSnackbar(errorMsg)
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { shareDialog = false },
+            title = { Text(stringResource(R.string.share_statement)) },
+            text = {
+                Column {
+                    @Composable
+                    fun option(label: Int, onClick: () -> Unit) =
+                        TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(label))
+                        }
+                    option(R.string.share_whatsapp) {
+                        shareDialog = false
+                        customer?.let {
+                            openWhatsApp(
+                                context, it.phone,
+                                buildStatementText(context, it, currencyId, entries)
+                            )
+                        }
+                    }
+                    option(R.string.export_pdf) {
+                        export { c, list -> PdfExport.create(context, c, currencyId, list) }
+                    }
+                    option(R.string.export_word) {
+                        export { c, list -> StatementExport.word(context, c, currencyId, list) }
+                    }
+                    option(R.string.export_image) {
+                        export { c, list -> StatementExport.image(context, c, currencyId, list) }
+                    }
+                    option(R.string.export_text) {
+                        export { c, list -> StatementExport.text(context, c, currencyId, list) }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { shareDialog = false }) { Text(stringResource(R.string.cancel)) }
+            }
+        )
     }
 
     // ----- خيارات العملية: تعديل أو حذف -----
@@ -784,7 +643,10 @@ fun LockScreen(security: SecurityStore, onUnlocked: () -> Unit) {
         if (busy || password.isEmpty()) return
         val enteredPassword = password
         attempt(
-            check = { security.checkPassword(enteredPassword) },
+            check = {
+                security.checkPassword(enteredPassword) ||
+                    security.checkPassword(enteredPassword.toLatinDigits())
+            },
             wrongMsg = wrongPass
         )
         password = ""
