@@ -14,8 +14,10 @@ import androidx.core.content.ContextCompat
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
@@ -44,6 +46,7 @@ private const val CHANNEL_DRIVE = "drive_sync"
 private const val NOTIFICATION_DRIVE_ID = 1002
 private const val WORK_DUE = "due_reminders"
 private const val WORK_DRIVE = "drive_backup"
+private const val WORK_DRIVE_CHANGE = "drive_backup_after_change"
 
 fun createNotificationChannel(context: Context) {
     val channel = NotificationChannel(
@@ -256,10 +259,31 @@ class DriveBackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorke
 }
 
 /** تشغيل أو إيقاف النسخ التلقائي اليومي (يعمل فقط عند الاتصال بالإنترنت) */
+/** مزامنة مؤجلة قصيرة بعد أي تعديل، وتنتظر عودة الإنترنت إذا كان منقطعاً. */
+fun scheduleDriveSyncOnChange(context: Context) {
+    AppSettings.init(context)
+    if (!AppSettings.driveAuto.value) return
+
+    val request = OneTimeWorkRequestBuilder<DriveBackupWorker>()
+        .setConstraints(
+            Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+        )
+        .setInitialDelay(5, TimeUnit.SECONDS)
+        .build()
+
+    WorkManager.getInstance(context).enqueueUniqueWork(
+        WORK_DRIVE_CHANGE,
+        ExistingWorkPolicy.REPLACE,
+        request
+    )
+}
+
+/** تشغيل أو إيقاف النسخ التلقائي اليومي، مع المزامنة بعد التعديلات وعند توفر الإنترنت. */
 fun setDriveAutoBackup(context: Context, enabled: Boolean) {
     val wm = WorkManager.getInstance(context)
     if (!enabled) {
         wm.cancelUniqueWork(WORK_DRIVE)
+        wm.cancelUniqueWork(WORK_DRIVE_CHANGE)
         return
     }
     val request = PeriodicWorkRequestBuilder<DriveBackupWorker>(1, TimeUnit.DAYS)
@@ -268,4 +292,5 @@ fun setDriveAutoBackup(context: Context, enabled: Boolean) {
         )
         .build()
     wm.enqueueUniquePeriodicWork(WORK_DRIVE, ExistingPeriodicWorkPolicy.KEEP, request)
+    scheduleDriveSyncOnChange(context)
 }
