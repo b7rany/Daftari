@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +46,7 @@ private fun Field(
 /** شاشة الاشتراك عند أول تشغيل. من لديه كلمة سر سابقة يُدخل الاسم والهاتف فقط */
 @Composable
 fun RegisterScreen(security: SecurityStore) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val needPassword = remember { !security.isSet }
 
@@ -75,6 +77,7 @@ fun RegisterScreen(security: SecurityStore) {
                 AppSettings.setLockEnabled(true)
             }
             AppSettings.setProfile(name.trim(), phone.toLatinDigits().trim())
+            scheduleDriveSyncOnChange(context)
         }
     }
 
