@@ -18,6 +18,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -37,6 +38,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.room.InvalidationTracker
 
 // ======================= حالة القفل =======================
 
@@ -57,11 +59,33 @@ class DaftariApp : Application() {
     override fun onCreate() {
         super.onCreate()
         AppSettings.init(this)
-        // أي تغيير في العمليات (إضافة، تعديل، حذف، استرجاع) يعيد جدولة تنبيهات السداد
+
+        // تفعيل المزامنة التلقائية مرة واحدة بعد هذا التحديث بناءً على طلب صاحب التطبيق.
+        val migrationPrefs = getSharedPreferences("daftari_migrations", MODE_PRIVATE)
+        if (!migrationPrefs.getBoolean("change_sync_enabled_v1", false)) {
+            AppSettings.setDriveAuto(true)
+            migrationPrefs.edit().putBoolean("change_sync_enabled_v1", true).apply()
+        }
+
+        // حفظ البيانات محلياً يتم مباشرة عبر Room، وهذا المراقب يرسل نسخة Drive بعد كل تغيير.
+        val database = Db.get(this)
+        database.invalidationTracker.addObserver(
+            object : InvalidationTracker.Observer("customers", "transactions", "currencies") {
+                override fun onInvalidated(tables: Set<String>) {
+                    scheduleDriveSyncOnChange(this@DaftariApp)
+                }
+            }
+        )
+
+        // أي تغيير في العمليات يعيد جدولة تنبيهات السداد.
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             Db.dao(this@DaftariApp).dueAlarms().collect { DueAlarms.sync(this@DaftariApp, it) }
         }
-        if (AppSettings.driveAuto.value) setDriveAutoBackup(this, true)
+
+        if (AppSettings.driveAuto.value) {
+            setDriveAutoBackup(this, true)
+            if (AppSettings.userName.value.isNotBlank()) scheduleDriveSyncOnChange(this)
+        }
 
         ProcessLifecycleOwner.get().lifecycle.addObserver(LifecycleEventObserver { _, event ->
             when (event) {
@@ -116,7 +140,10 @@ class MainActivity : AppCompatActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    AppNavigation()
+                    Box(Modifier.fillMaxSize()) {
+                        AppNavigation()
+                        UpdateNotice()
+                    }
                 }
             }
         }
