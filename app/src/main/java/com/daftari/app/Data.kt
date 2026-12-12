@@ -93,6 +93,15 @@ data class CustomerBalance(
     val lastDate: Long?
 )
 
+data class DueAlarm(
+    val id: Long,
+    val name: String,
+    val amount: Long,
+    val currencyId: Long,
+    val type: Int,
+    val dueDate: Long
+)
+
 data class DueItem(
     val name: String,
     val amount: Long,
@@ -202,6 +211,16 @@ abstract class LedgerDao {
         """
     )
     abstract suspend fun dueBetween(from: Long, to: Long): List<DueItem>
+
+    @Query(
+        """
+        SELECT t.id AS id, c.name AS name, t.amount AS amount, t.currencyId AS currencyId,
+               t.type AS type, t.dueDate AS dueDate
+        FROM transactions t JOIN customers c ON c.id = t.customerId
+        WHERE t.dueDate IS NOT NULL
+        """
+    )
+    abstract fun dueAlarms(): Flow<List<DueAlarm>>
 
     // ----- النسخ الاحتياطي -----
     @Query("SELECT * FROM customers")
@@ -328,6 +347,18 @@ object AppSettings {
     private val _backgroundUri = MutableStateFlow("")
     val backgroundUri: StateFlow<String> = _backgroundUri
 
+    private val _userName = MutableStateFlow("")
+    val userName: StateFlow<String> = _userName
+
+    private val _userPhone = MutableStateFlow("")
+    val userPhone: StateFlow<String> = _userPhone
+
+    fun setProfile(name: String, phone: String) {
+        prefs.edit().putString("user_name", name).putString("user_phone", phone).apply()
+        _userPhone.value = phone
+        _userName.value = name
+    }
+
     fun initBackupSettings() {
         if (!::prefs.isInitialized) return
     }
@@ -341,7 +372,7 @@ object AppSettings {
         val remindersValue = settings.optBoolean("reminders", _reminders.value)
         val hideValue = settings.optBoolean("hideBalances", _hideBalances.value)
         val sortValue = settings.optInt("customerSort", _customerSort.value).coerceIn(0, 2)
-        val backgroundValue = settings.optString("backgroundUri", "")
+        val backgroundValue = settings.optString("backgroundUri", _backgroundUri.value)
 
         prefs.edit()
             .putInt("theme", themeValue)
@@ -377,6 +408,8 @@ object AppSettings {
         _hideBalances.value = prefs.getBoolean("hide_balances", false)
         _customerSort.value = prefs.getInt("customer_sort", 0)
         _backgroundUri.value = prefs.getString("background_uri", "") ?: ""
+        _userName.value = prefs.getString("user_name", "") ?: ""
+        _userPhone.value = prefs.getString("user_phone", "") ?: ""
     }
 
     fun setTheme(v: Int) { prefs.edit().putInt("theme", v).apply(); _theme.value = v }
