@@ -1,3 +1,4 @@
+// مالك المشروع: TARIQ ALBAHRANI | الإصدار: 967.1 | البريد: Drb7rani@gmail.com
 package com.daftari.app
 
 import android.content.ActivityNotFoundException
@@ -55,6 +56,19 @@ fun currencyLabel(id: Long): Int = when (id) {
     else -> R.string.currency_usd
 }
 
+fun currencyFlag(id: Long): String = when (id) {
+    1L -> "🇾🇪"
+    2L -> "🇸🇦"
+    else -> "🇺🇸"
+}
+
+@StringRes
+fun currencyShortLabel(id: Long): Int = when (id) {
+    1L -> R.string.currency_yer_short
+    2L -> R.string.currency_sar_short
+    else -> R.string.currency_usd_short
+}
+
 // ======================= الأرقام والمبالغ =======================
 
 /** يحوّل الأرقام العربية ٠١٢ والفارسية ۰۱۲ إلى 012 */
@@ -103,12 +117,12 @@ fun balanceText(context: Context, minor: Long, currencyId: Long): String {
 
 // ======================= التاريخ =======================
 
+fun formatDateTime(millis: Long): String =
+    SimpleDateFormat("yyyy/MM/dd HH:mm", Locale.US).format(Date(millis))
+
 /** صيغة ثابتة بأرقام لاتينية في اللغتين: 2026/12/07 */
 fun formatDate(millis: Long): String =
     SimpleDateFormat("yyyy/MM/dd", Locale.US).format(Date(millis))
-
-fun formatDateTime(millis: Long): String =
-    SimpleDateFormat("yyyy/MM/dd HH:mm", Locale.US).format(Date(millis))
 
 // ======================= الهاتف =======================
 
@@ -149,6 +163,12 @@ fun startSafely(context: Context, intent: Intent): Boolean = try {
 fun dial(context: Context, phone: String) {
     val digits = phone.toLatinDigits().filter { it in '0'..'9' }
     if (digits.isNotEmpty()) startSafely(context, Intent(Intent.ACTION_DIAL, Uri.parse("tel:+$digits")))
+}
+
+/** يفتح تطبيق الرسائل النصية على رقم العميل */
+fun sendSms(context: Context, phone: String) {
+    val digits = phone.toLatinDigits().filter { it in '0'..'9' }
+    if (digits.isNotEmpty()) startSafely(context, Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:+$digits")))
 }
 
 fun sendEmail(context: Context, to: String, subject: String) {
@@ -241,6 +261,9 @@ fun showBiometric(
     prompt.authenticate(info)
 }
 
+/** يبقي رقم الهاتف وعلامة + بالترتيب الصحيح داخل النص العربي */
+fun ltr(text: String): String = if (text.isBlank()) "" else "\u2066$text\u2069"
+
 // ======================= كشف PDF =======================
 
 object PdfExport {
@@ -264,6 +287,7 @@ object PdfExport {
 
         val titlePaint = textPaint(20f, brand, bold = true)
         val subPaint = textPaint(12f, Color.BLACK, bold = true)
+        val currencyPaint = textPaint(16f, Color.BLACK, bold = true)
         val infoPaint = textPaint(10f, Color.DKGRAY)
         val headPaint = textPaint(10f, Color.WHITE, bold = true)
         val bodyPaint = textPaint(10f, Color.BLACK)
@@ -330,23 +354,29 @@ object PdfExport {
             val c = p.canvas
             y = MARGIN
             if (pageNo == 1) {
-                y += 20f
-                lineAtStart(c, context.getString(R.string.app_name), titlePaint, y)
-                y += 22f
-                lineAtStart(c, context.getString(R.string.statement_title, customer.name), subPaint, y)
-                if (!customer.phone.isNullOrBlank()) {
-                    y += 16f
-                    lineAtStart(
-                        c, context.getString(R.string.phone) + ": " + displayPhone(customer.phone), infoPaint, y
-                    )
+                fun centered(text: String, paint: TextPaint, x: Float, maxW: Float) {
+                    paint.textAlign = Paint.Align.CENTER
+                    val t = TextUtils.ellipsize(text, paint, maxW, TextUtils.TruncateAt.END).toString()
+                    c.drawText(t, x, y, paint)
                 }
+                val startX = if (rtl) right - usable / 4 else left + usable / 4
+                val endX = PAGE_W - startX
+                val half = usable / 2 - 8f
+
+                y += 20f
+                centered(context.getString(R.string.app_name), titlePaint, PAGE_W / 2f, usable)
+                // صاحب الحساب في جهة البداية (اليمين بالعربية)، والعميل في الجهة المقابلة
+                y += 26f
+                centered(AppSettings.userName.value, subPaint, startX, half)
+                centered(context.getString(R.string.statement_title, customer.name), subPaint, endX, half)
                 y += 16f
-                lineAtStart(
-                    c,
-                    context.getString(currencyLabel(currencyId)) + "  •  " + formatDate(System.currentTimeMillis()),
-                    infoPaint, y
-                )
+                centered(ltr(AppSettings.userPhone.value), infoPaint, startX, half)
+                centered(ltr(displayPhone(customer.phone)), infoPaint, endX, half)
+                y += 24f
+                centered(context.getString(currencyLabel(currencyId)), currencyPaint, PAGE_W / 2f, usable)
                 y += 14f
+                centered(formatDate(System.currentTimeMillis()), infoPaint, PAGE_W / 2f, usable)
+                y += 10f
             }
             fill.color = brand
             c.drawRect(left, y, right, y + ROW_H, fill)
