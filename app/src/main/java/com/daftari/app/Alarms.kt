@@ -86,7 +86,7 @@ object DueAlarms {
             != PackageManager.PERMISSION_GRANTED
         ) return
 
-        val bell = Uri.parse("android.resource://" + context.packageName + "/raw/bell")
+        val bell = Settings.System.DEFAULT_NOTIFICATION_URI
         val channel = NotificationChannel(
             CHANNEL, context.getString(R.string.reminders), NotificationManager.IMPORTANCE_HIGH
         ).apply {
