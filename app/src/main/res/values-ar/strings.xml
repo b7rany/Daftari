@@ -114,7 +114,7 @@
 
     <!-- ===== إضافات ملف 22: Settings.kt ===== -->
     <string name="general">عام</string>
-    <string name="app_lock_desc">البصمة أو رمز قفل الهاتف عند الفتح</string>
+    <string name="app_lock_desc">طلب كلمة السر عند فتح التطبيق</string>
     <string name="biometric_subtitle">تحقق من هويتك للمتابعة</string>
     <string name="country_code_hint">مثال: 967 لليمن، 966 للسعودية</string>
     <string name="google_drive">Google Drive</string>
@@ -133,4 +133,58 @@
     <string name="about_app">حول التطبيق</string>
     <string name="about_desc">دفتر ديون بسيط لحساباتك مع العملاء بعدة عملات</string>
     <string name="designer">تصميم وتطوير</string>
+    <string name="background_saved">تم حفظ صورة الخلفية</string>
+    <string name="background_failed">تعذر حفظ صورة الخلفية</string>
+    <string name="hide_balances">إخفاء الأرصدة</string>
+    <string name="hide_balances_desc">إخفاء المبالغ في الشاشة الرئيسية</string>
+    <string name="sort_customers">ترتيب العملاء</string>
+    <string name="sort_name">حسب الاسم</string>
+    <string name="sort_recent">حسب آخر عملية</string>
+    <string name="sort_amount">حسب المبلغ</string>
+    <string name="background_image">صورة خلفية التطبيق</string>
+    <string name="background_default">التصميم الافتراضي (بدون صورة)</string>
+    <string name="background_custom">تم اختيار صورة مخصصة</string>
+    <string name="background_reset">استعادة الخلفية الافتراضية</string>
+    <string name="share_statement">مشاركة الكشف</string>
+    <string name="export_image">صورة</string>
+    <string name="export_text">ملف نصي</string>
+    <string name="amount_column">المبلغ</string>
+    <string name="previous_balance">رصيد سابق</string>
+    <string name="show_newest_first">عرض الأحدث أولاً</string>
+    <string name="show_oldest_first">عرض الأقدم أولاً</string>
+    <string name="google_sign_in_failed">تعذر تسجيل الدخول إلى Google (رمز %1$s)</string>
+    <string name="account">الحساب</string>
+    <string name="appearance">المظهر واللغة</string>
+    <string name="register_title">الاشتراك في دفتري</string>
+    <string name="register">اشتراك</string>
+    <string name="your_name">الاسم</string>
+    <string name="your_phone">رقم الهاتف</string>
+    <string name="password_digits">كلمة السر (4 أرقام فأكثر)</string>
+    <string name="recovery_hint">لاستعادة كلمة السر إذا نسيتها</string>
+    <string name="enter_name">أدخل الاسم</string>
+    <string name="enter_phone">أدخل رقم هاتف صحيحاً (9 أرقام على الأقل)</string>
+    <string name="enter_recovery">أدخل السؤال السري وإجابته</string>
+    <string name="send_sms">رسالة نصية</string>
+    <string name="currency_yer_short">يمني</string>
+    <string name="currency_sar_short">سعودي</string>
+    <string name="currency_usd_short">دولار</string>
+    <string name="tab_home">الرئيسية</string>
+    <string name="tab_customers">العملاء</string>
+    <string name="tab_reports">التقارير</string>
+    <string name="top_debtors">أكثر العملاء مديونية</string>
+    <string name="unit_riyal">ريال</string>
+    <string name="unit_dollar">دولار</string>
+    <string name="export_word">ملف Word</string>
+    <string name="due_now_title">حان موعد السداد</string>
+    <string name="alarm_time">وقت التنبيه</string>
+    <string name="due_passed">هذا الوقت قد مضى، لن يصدر تنبيه</string>
+    <string name="allow_exact_alarm">اسمح بالتنبيه في الوقت المحدد</string>
+    <string name="choose_question">اختر السؤال السري</string>
+    <string-array name="secret_questions">
+        <item>ما اسم الأب؟</item>
+        <item>ما اسم الأم؟</item>
+        <item>ما اسم أقرب صديق؟</item>
+        <item>ما المدينة التي ولدت فيها؟</item>
+        <item>ما اسم أول مدرسة درست فيها؟</item>
+    </string-array>
 </resources>
