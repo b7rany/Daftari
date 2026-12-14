@@ -62,7 +62,11 @@ jobs:
       - name: Set version
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            "VERSION_CODE=7" >> "$GITHUB_ENV"
+            echo "VERSION_NAME=${{ inputs.version }}" >> "$GITHUB_ENV"
+            echo "VERSION_CODE=${{ inputs.version_code }}" >> "$GITHUB_ENV"
+          else
+            echo "VERSION_NAME=1.3.0" >> "$GITHUB_ENV"
+            echo "VERSION_CODE=7" >> "$GITHUB_ENV"
           fi
 
       - name: Make Gradle executable
@@ -70,11 +74,7 @@ jobs:
 
       - name: Build signed Release APK
         env:
-          KEYSecho "VERSION_NAME=${{ inputs.version }}" >> "$GITHUB_ENV"
-            echo "VERSION_CODE=${{ inputs.version_code }}" >> "$GITHUB_ENV"
-          else
-            echo "VERSION_NAME=1.3.0" >> "$GITHUB_ENV"
-            echoTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           VERSION_NAME: ${{ env.VERSION_NAME }}
