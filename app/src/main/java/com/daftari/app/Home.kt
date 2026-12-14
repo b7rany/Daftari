@@ -363,7 +363,8 @@ fun HomeScreen(dao: LedgerDao, onOpenCustomer: (Long) -> Unit, onOpenSettings: (
             Column {
                 WaveHeader()
                 LazyColumn(contentPadding = PaddingValues(bottom = 12.dp)) {
-                    item { TotalsCard(customers, currencyId, hidden) }
+                    // تم إخفاء بطاقة الإجماليات من الصفحة الرئيسية فقط.
+                    // تبقى بطاقة الإجماليات ظاهرة في شاشة التقارير وكشف حساب العميل.
 
                     // إخفاء المبالغ على اليمين، ثم العملات، ثم الفرز على اليسار
                     item {
