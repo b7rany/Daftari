@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -334,7 +335,7 @@ fun UpdateNotice() {
     var showNotice by remember { mutableStateOf(false) }
 
     androidx.compose.runtime.LaunchedEffect(userName, lockEnabled, Session.unlocked) {
-        if (userName.isBlank() || (lockEnabled && !Session.unlocked)) return@LaunchedEffect
+        if (userName.isBlank()) {\n            prefs.edit().putInt("last_seen_version_code", currentVersion).apply()\n            return@LaunchedEffect\n        }\n        if (lockEnabled && !Session.unlocked) return@LaunchedEffect
         val lastSeen = prefs.getInt("last_seen_version_code", -1)
         if (lastSeen == -1) {
             // أول تشغيل لحساب موجود من إصدار قديم: اعرض سجل 1.4.0 مرة واحدة.
