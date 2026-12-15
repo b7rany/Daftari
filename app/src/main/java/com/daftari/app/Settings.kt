@@ -120,7 +120,7 @@ private object SettingsBridge {
 
 private enum class SettingsChoice { THEME, LANGUAGE, CURRENCY, COUNTRY, SORT }
 private enum class SettingsSecurity { SETUP, DISABLE, PASSWORD, QUESTION }
-private enum class SettingsConfirm { FILE_RESTORE, DRIVE_RESTORE }
+private enum class SettingsConfirm { FILE_RESTORE, LOCAL_RESTORE, DRIVE_RESTORE }
 private enum class SettingsDrive { UPLOAD, RESTORE, AUTO }
 
 private val COUNTRY_CODES = listOf("967", "966")
@@ -224,6 +224,36 @@ fun SettingsScreen(
         }
     }
 
+    // ---------- اختيار مجلد النسخ المحلي ----------
+    val localFolderLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+                LocalBackup.setFolderUri(context, uri)
+                scheduleLocalBackup(context)
+                busy = true
+                scope.launch {
+                    try {
+                        LocalBackup.create(context)
+                        toast(R.string.local_backup_done)
+                    } catch (e: Exception) {
+                        toast(R.string.error)
+                    } finally {
+                        busy = false
+                    }
+                }
+            } catch (e: Exception) {
+                toast(R.string.local_backup_folder_error)
+            }
+        }
+    }
+
     // ---------- الاسترجاع من ملف ----------
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -232,12 +262,7 @@ fun SettingsScreen(
         busy = true
         scope.launch {
             try {
-                val json = withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)?.use {
-                        it.bufferedReader(Charsets.UTF_8).readText()
-                    }
-                } ?: error("no stream")
-                SettingsBridge.importJson(context, json)
+                Backup.importFrom(context, Db.dao(context), uri)
                 toast(R.string.done)
             } catch (e: Exception) {
                 toast(R.string.error)
@@ -507,6 +532,39 @@ fun SettingsScreen(
             ) { confirm = SettingsConfirm.FILE_RESTORE }
             HorizontalDivider()
 
+            // ---------- النسخ الاحتياطي المحلي على الجهاز ----------
+            SettingsSection(stringResource(R.string.local_backup_title))
+            SettingsRow(
+                title = stringResource(R.string.local_backup_folder),
+                subtitle = stringResource(
+                    if (LocalBackup.hasFolder(context)) R.string.local_backup_folder_selected
+                    else R.string.local_backup_folder_not_selected
+                ),
+                enabled = !busy
+            ) { localFolderLauncher.launch(null) }
+            SettingsRow(
+                title = stringResource(R.string.local_backup_now),
+                subtitle = stringResource(R.string.local_backup_path),
+                enabled = !busy && LocalBackup.hasFolder(context)
+            ) {
+                busy = true
+                scope.launch {
+                    try {
+                        LocalBackup.create(context)
+                        toast(R.string.local_backup_done)
+                    } catch (e: Exception) {
+                        toast(R.string.error)
+                    } finally {
+                        busy = false
+                    }
+                }
+            }
+            SettingsRow(
+                title = stringResource(R.string.local_backup_restore),
+                enabled = !busy && LocalBackup.hasBackup(context)
+            ) { confirm = SettingsConfirm.LOCAL_RESTORE }
+            HorizontalDivider()
+
             // ---------- Google Drive ----------
             SettingsSection(stringResource(R.string.drive_sync))
             SettingsRow(
@@ -604,6 +662,27 @@ fun SettingsScreen(
             destructive = true,
             onDismiss = { confirm = null },
             onConfirm = { importLauncher.launch(arrayOf("*/*")) }
+        )
+
+        SettingsConfirm.LOCAL_RESTORE -> ConfirmDialog(
+            title = stringResource(R.string.local_backup_restore),
+            message = stringResource(R.string.restore_warning),
+            destructive = true,
+            onDismiss = { confirm = null },
+            onConfirm = {
+                confirm = null
+                busy = true
+                scope.launch {
+                    try {
+                        LocalBackup.restore(context)
+                        toast(R.string.done)
+                    } catch (e: Exception) {
+                        toast(R.string.error)
+                    } finally {
+                        busy = false
+                    }
+                }
+            }
         )
 
         SettingsConfirm.DRIVE_RESTORE -> ConfirmDialog(
