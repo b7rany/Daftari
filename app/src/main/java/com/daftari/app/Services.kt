@@ -4,10 +4,13 @@ import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -31,6 +34,11 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.io.File
+import java.io.FileOutputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -47,6 +55,7 @@ private const val NOTIFICATION_DRIVE_ID = 1002
 private const val WORK_DUE = "due_reminders"
 private const val WORK_DRIVE = "drive_backup"
 private const val WORK_DRIVE_CHANGE = "drive_backup_after_change"
+private const val WORK_LOCAL_BACKUP = "local_daily_backup"
 
 fun createNotificationChannel(context: Context) {
     val channel = NotificationChannel(
@@ -238,6 +247,97 @@ object DriveSync {
         val id = findFileId(token) ?: return@withContext null
         open("$FILES/$id?alt=media", token).readOk()
     }
+}
+
+// ======================= النسخ الاحتياطي المحلي اليومي =======================
+
+class LocalDailyBackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+    override suspend fun doWork(): Result {
+        AppSettings.init(applicationContext)
+        if (!AppSettings.localAuto.value) return Result.success()
+
+        return try {
+            val json = Backup.toJson(Db.dao(applicationContext))
+            withContext(Dispatchers.IO) {
+                saveLocalJsonBackup(applicationContext, json)
+            }
+            AppSettings.setLastBackup(System.currentTimeMillis())
+            Result.success()
+        } catch (e: Exception) {
+            // إعادة المحاولة بدلاً من إيقاف النسخ الدوري نهائياً عند تعثر مؤقت.
+            Result.retry()
+        }
+    }
+}
+
+private fun saveLocalJsonBackup(context: Context, json: String) {
+    val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
+    val fileName = "Daftari-backup-$stamp.json"
+
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+            put(MediaStore.MediaColumns.MIME_TYPE, "application/json")
+            put(
+                MediaStore.MediaColumns.RELATIVE_PATH,
+                Environment.DIRECTORY_DOCUMENTS + "/Daftari"
+            )
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+        val collection = MediaStore.Files.getContentUri("external")
+        val uri = context.contentResolver.insert(collection, values)
+            ?: error("تعذر إنشاء ملف النسخة المحلية")
+
+        try {
+            context.contentResolver.openOutputStream(uri, "w")?.use {
+                it.write(json.toByteArray(Charsets.UTF_8))
+            } ?: error("تعذر فتح ملف النسخة المحلية")
+
+            val completed = ContentValues().apply {
+                put(MediaStore.MediaColumns.IS_PENDING, 0)
+            }
+            context.contentResolver.update(uri, completed, null, null)
+        } catch (e: Exception) {
+            context.contentResolver.delete(uri, null, null)
+            throw e
+        }
+    } else {
+        if (ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            throw SecurityException("إذن التخزين غير متاح")
+        }
+
+        val directory = File(
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS),
+            "Daftari"
+        )
+        if (!directory.exists() && !directory.mkdirs()) {
+            error("تعذر إنشاء مجلد النسخ المحلية")
+        }
+        FileOutputStream(File(directory, fileName)).use {
+            it.write(json.toByteArray(Charsets.UTF_8))
+        }
+    }
+}
+
+/** تشغيل أو إيقاف النسخ الاحتياطي المحلي اليومي دون اتصال بالإنترنت. */
+fun setLocalDailyBackup(context: Context, enabled: Boolean) {
+    val workManager = WorkManager.getInstance(context)
+    if (!enabled) {
+        workManager.cancelUniqueWork(WORK_LOCAL_BACKUP)
+        return
+    }
+
+    val request = PeriodicWorkRequestBuilder<LocalDailyBackupWorker>(1, TimeUnit.DAYS)
+        .build()
+    workManager.enqueueUniquePeriodicWork(
+        WORK_LOCAL_BACKUP,
+        ExistingPeriodicWorkPolicy.KEEP,
+        request
+    )
 }
 
 // ======================= النسخ التلقائي اليومي إلى Drive =======================

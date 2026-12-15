@@ -332,6 +332,9 @@ object AppSettings {
     private val _driveAuto = MutableStateFlow(false)
     val driveAuto: StateFlow<Boolean> = _driveAuto
 
+    private val _localAuto = MutableStateFlow(false)
+    val localAuto: StateFlow<Boolean> = _localAuto
+
     private val _lastBackup = MutableStateFlow(0L)
     val lastBackup: StateFlow<Long> = _lastBackup
 
@@ -403,6 +406,7 @@ object AppSettings {
         _countryCode.value = prefs.getString("country", "967") ?: "967"
         _reminders.value = prefs.getBoolean("reminders", true)
         _driveAuto.value = prefs.getBoolean("drive_auto", false)
+        _localAuto.value = prefs.getBoolean("local_auto", false)
         _lastBackup.value = prefs.getLong("last_backup", 0L)
         _lastSync.value = prefs.getLong("last_sync", 0L)
         _hideBalances.value = prefs.getBoolean("hide_balances", false)
@@ -422,6 +426,7 @@ object AppSettings {
     fun setCountry(v: String) { prefs.edit().putString("country", v).apply(); _countryCode.value = v }
     fun setReminders(v: Boolean) { prefs.edit().putBoolean("reminders", v).apply(); _reminders.value = v }
     fun setDriveAuto(v: Boolean) { prefs.edit().putBoolean("drive_auto", v).apply(); _driveAuto.value = v }
+    fun setLocalAuto(v: Boolean) { prefs.edit().putBoolean("local_auto", v).apply(); _localAuto.value = v }
     fun setLastBackup(v: Long) { prefs.edit().putLong("last_backup", v).apply(); _lastBackup.value = v }
     fun setLastSync(v: Long) { prefs.edit().putLong("last_sync", v).apply(); _lastSync.value = v }
     fun setHideBalances(v: Boolean) { prefs.edit().putBoolean("hide_balances", v).apply(); _hideBalances.value = v }
