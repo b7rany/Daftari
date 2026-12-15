@@ -1,93 +1,57 @@
 package com.daftari.app
 
-import android.content.Context
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 
-/** تظهر مرة واحدة بعد الترقية فوق إصدار مثبت، ولا تظهر عند أول تثبيت. */
+/** يعرض سجل التحديثات مرة واحدة عند الترقية إلى إصدار أحدث، وبعد فتح القفل إن كان مفعلاً. */
 @Composable
 fun UpdateNotice() {
     val context = LocalContext.current
-    val version = BuildConfig.VERSION_NAME
+    val userName by AppSettings.userName.collectAsState()
+    val lockEnabled by AppSettings.lockEnabled.collectAsState()
+    val currentVersion = BuildConfig.VERSION_CODE
     val prefs = remember(context) {
-        context.getSharedPreferences("daftari_update_notice", Context.MODE_PRIVATE)
+        context.getSharedPreferences("daftari_update_notice", android.content.Context.MODE_PRIVATE)
     }
+    var showNotice by remember { mutableStateOf(false) }
 
-    val shouldShow = remember(context, version) {
-        val seenVersion = prefs.getString("seen_version", null)
-        if (seenVersion != null) {
-            seenVersion != version
+    LaunchedEffect(userName, lockEnabled, Session.unlocked) {
+        if (userName.isBlank()) {
+            prefs.edit().putInt("last_seen_version_code", currentVersion).apply()
+            return@LaunchedEffect
+        }
+        if (lockEnabled && !Session.unlocked) return@LaunchedEffect
+        val lastSeen = prefs.getInt("last_seen_version_code", -1)
+        if (lastSeen == -1) {
+            // أول تشغيل لحساب موجود من إصدار قديم: اعرض سجل 1.4.0 مرة واحدة.
+            showNotice = currentVersion >= 8
+            if (!showNotice) prefs.edit().putInt("last_seen_version_code", currentVersion).apply()
         } else {
-            val wasUpdated = runCatching {
-                val info = context.packageManager.getPackageInfo(context.packageName, 0)
-                info.lastUpdateTime > info.firstInstallTime + 1_000L
-            }.getOrDefault(false)
-            if (!wasUpdated) {
-                prefs.edit().putString("seen_version", version).apply()
-            }
-            wasUpdated
+            showNotice = currentVersion > lastSeen
         }
     }
 
-    var visible by remember(version) { mutableStateOf(shouldShow) }
-    if (!visible) return
-
-    AlertDialog(
-        onDismissRequest = { },
-        title = {
-            Text("تم تحديث تطبيق دفتري")
-        },
-        text = {
-            Column(
-                modifier = Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text("الإصدار الجديد: $version", style = MaterialTheme.typography.titleSmall)
-                Text("أبرز الإضافات والتحسينات:", style = MaterialTheme.typography.titleMedium)
-                val updates = listOf(
-                    "إنشاء حساب عند أول تشغيل باسم المستخدم ورقم الهاتف وكلمة مرور وسؤال سري من قائمة جاهزة.",
-                    "استعادة كلمة المرور وتغييرها وتغيير السؤال السري.",
-                    "حفظ البيانات فوراً على الجهاز، مع الاحتفاظ بها عند انقطاع الإنترنت.",
-                    "مزامنة Google Drive بعد إنشاء حساب أو إضافة مبلغ أو تعديل البيانات، وعند عودة الاتصال بالإنترنت.",
-                    "المحافظة على ربط Google Drive وصلاحياته وملف النسخة الاحتياطية الأصلي.",
-                    "تنبيهات السداد في التاريخ والوقت المحددين، مع إعادة جدولة التنبيهات بعد إعادة تشغيل الهاتف أو تحديث التطبيق.",
-                    "مشاركة كشوف الحساب عبر واتساب وPDF وWord والصورة والملف النصي.",
-                    "تحسين الثيمات والوضع النهاري والليلي والتلقائي وإمكانية اختيار صورة للخلفية.",
-                    "إضافة شاشة العملاء والتقارير وترتيب الحسابات وإخفاء الأرصدة.",
-                    "تحسين عرض العملات والبحث وأدوات الحسابات وكشوف الحساب."
-                )
-                updates.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
-                Text(
-                    "شكراً لاستخدامك دفتري.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+    if (showNotice) {
+        AlertDialog(
+            onDismissRequest = { },
+            title = { Text(stringResource(R.string.update_title, "1.4.0")) },
+            text = { Text(stringResource(R.string.update_140_notes)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    prefs.edit().putInt("last_seen_version_code", currentVersion).apply()
+                    showNotice = false
+                }) { Text(stringResource(R.string.update_acknowledge)) }
             }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    prefs.edit().putString("seen_version", version).apply()
-                    visible = false
-                }
-            ) {
-                Text("إغلاق")
-            }
-        }
-    )
+        )
+    }
 }
