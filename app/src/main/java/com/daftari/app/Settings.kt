@@ -544,7 +544,8 @@ fun SettingsScreen(
             ) { localFolderLauncher.launch(null) }
             SettingsRow(
                 title = stringResource(R.string.local_backup_now),
-                subtitle = stringResource(R.string.local_backup_path),
+                subtitle = stringResource(R.string.local_backup_path) + " • " +
+                    stringResource(R.string.last_backup, timeOrNever(lastBackup)),
                 enabled = !busy && LocalBackup.hasFolder(context)
             ) {
                 busy = true
