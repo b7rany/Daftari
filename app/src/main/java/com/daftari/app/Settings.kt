@@ -416,10 +416,6 @@ fun SettingsScreen(
                 subtitle = themeLabels[theme.coerceIn(0, 2)]
             ) { choice = SettingsChoice.THEME }
             SettingsRow(
-                title = stringResource(R.string.language),
-                subtitle = if (language == "en") languageLabels[1] else languageLabels[0]
-            ) { choice = SettingsChoice.LANGUAGE }
-            SettingsRow(
                 title = stringResource(R.string.background_image),
                 subtitle = stringResource(
                     if (backgroundUri.isBlank()) R.string.background_default else R.string.background_custom
@@ -444,16 +440,9 @@ fun SettingsScreen(
                     .let { if (it >= 0) countryLabels[it] else "+$countryCode" }
             ) { choice = SettingsChoice.COUNTRY }
             SettingsRow(
-                title = stringResource(R.string.sort_customers),
-                subtitle = stringResource(
-                    listOf(R.string.sort_name, R.string.sort_recent, R.string.sort_amount)[customerSort.coerceIn(0, 2)]
-                )
-            ) { choice = SettingsChoice.SORT }
-            SettingsSwitchRow(
-                title = stringResource(R.string.hide_balances),
-                subtitle = stringResource(R.string.hide_balances_desc),
-                checked = hideBalances
-            ) { AppSettings.setHideBalances(it) }
+                title = stringResource(R.string.language),
+                subtitle = if (language == "en") languageLabels[1] else languageLabels[0]
+            ) { choice = SettingsChoice.LANGUAGE }
             HorizontalDivider()
 
             // ---------- الأمان ----------
