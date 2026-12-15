@@ -224,6 +224,7 @@ object LocalBackup {
                 ?: error("تعذر إنشاء ملف النسخة المؤقت")
 
             var movedOld = false
+            var promoted = false
             try {
                 Backup.exportTo(context, Db.dao(context), temp.uri, updateLastBackup = false)
                 validateArchive(context, temp)
@@ -239,6 +240,7 @@ object LocalBackup {
                 check(temp.renameTo(FILE_NAME)) {
                     "تعذر اعتماد النسخة الجديدة؛ بقيت النسخة السابقة محفوظة"
                 }
+                promoted = true
                 val finalFile = dir.findFile(FILE_NAME)
                     ?: error("لم يتم العثور على النسخة بعد حفظها")
                 validateArchive(context, finalFile)
@@ -247,9 +249,8 @@ object LocalBackup {
                 AppSettings.setLastBackup(System.currentTimeMillis())
             } catch (e: Exception) {
                 dir.findFile(TEMP_NAME)?.delete()
-                if (movedOld && dir.findFile(FILE_NAME) == null) {
-                    dir.findFile(PREVIOUS_NAME)?.renameTo(FILE_NAME)
-                }
+                if (promoted) dir.findFile(FILE_NAME)?.delete()
+                if (movedOld) dir.findFile(PREVIOUS_NAME)?.renameTo(FILE_NAME)
                 throw e
             }
         }
