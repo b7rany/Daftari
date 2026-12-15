@@ -20,10 +20,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -37,7 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -318,49 +314,6 @@ fun AppNavigation() {
             dao = dao,
             customerId = screen.customerId,
             onBack = { Nav.screen = Screen.Home }
-        )
-    }
-}
-
-// ======================= سجل التحديثات =======================
-@Composable
-fun UpdateNotice() {
-    val context = LocalContext.current
-    val userName by AppSettings.userName.collectAsState()
-    val lockEnabled by AppSettings.lockEnabled.collectAsState()
-    val currentVersion = BuildConfig.VERSION_CODE
-    val prefs = remember(context) {
-        context.getSharedPreferences("daftari_update_notice", android.content.Context.MODE_PRIVATE)
-    }
-    var showNotice by remember { mutableStateOf(false) }
-
-    androidx.compose.runtime.LaunchedEffect(userName, lockEnabled, Session.unlocked) {
-        if (userName.isBlank()) {
-            prefs.edit().putInt("last_seen_version_code", currentVersion).apply()
-            return@LaunchedEffect
-        }
-        if (lockEnabled && !Session.unlocked) return@LaunchedEffect
-        val lastSeen = prefs.getInt("last_seen_version_code", -1)
-        if (lastSeen == -1) {
-            // أول تشغيل لحساب موجود من إصدار قديم: اعرض سجل 1.4.0 مرة واحدة.
-            showNotice = currentVersion >= 8
-            if (!showNotice) prefs.edit().putInt("last_seen_version_code", currentVersion).apply()
-        } else {
-            showNotice = currentVersion > lastSeen
-        }
-    }
-
-    if (showNotice) {
-        AlertDialog(
-            onDismissRequest = { },
-            title = { Text(stringResource(R.string.update_title, "1.4.0")) },
-            text = { Text(stringResource(R.string.update_140_notes)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    prefs.edit().putInt("last_seen_version_code", currentVersion).apply()
-                    showNotice = false
-                }) { Text(stringResource(R.string.update_acknowledge)) }
-            }
         )
     }
 }
