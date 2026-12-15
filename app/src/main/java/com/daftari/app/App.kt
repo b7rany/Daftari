@@ -73,14 +73,20 @@ class DaftariApp : Application() {
             object : InvalidationTracker.Observer("customers", "transactions", "currencies") {
                 override fun onInvalidated(tables: Set<String>) {
                     scheduleDriveSyncOnChange(this@DaftariApp)
+                    scheduleLocalBackupOnChange(this@DaftariApp)
                 }
             }
         )
+
+        // النسخ المحلي يعمل مستقلاً عن الإنترنت متى اختير مجلد Documents.
+        scheduleLocalBackup(this)
 
         // أي تغيير في العمليات يعيد جدولة تنبيهات السداد.
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             Db.dao(this@DaftariApp).dueAlarms().collect { DueAlarms.sync(this@DaftariApp, it) }
         }
+
+        if (LocalBackup.hasFolder(this)) scheduleLocalBackup(this)
 
         if (AppSettings.driveAuto.value) {
             setDriveAutoBackup(this, true)
