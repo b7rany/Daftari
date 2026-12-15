@@ -715,7 +715,12 @@ object Backup {
     }
 
 
-    suspend fun exportTo(context: Context, dao: LedgerDao, uri: Uri) {
+    suspend fun exportTo(
+        context: Context,
+        dao: LedgerDao,
+        uri: Uri,
+        updateLastBackup: Boolean = true
+    ) {
         val root = JSONObject(toJson(dao))
         val entries = root.getJSONArray("entries")
 
@@ -759,7 +764,7 @@ object Backup {
             } ?: error("تعذر إنشاء ملف النسخة الاحتياطية")
         }
 
-        AppSettings.setLastBackup(System.currentTimeMillis())
+        if (updateLastBackup) AppSettings.setLastBackup(System.currentTimeMillis())
     }
 
     suspend fun importFrom(context: Context, dao: LedgerDao, uri: Uri) {
