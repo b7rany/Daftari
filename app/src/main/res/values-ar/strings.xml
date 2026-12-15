@@ -157,7 +157,7 @@
     <string name="show_oldest_first">عرض الأقدم أولاً</string>
     <string name="google_sign_in_failed">تعذر تسجيل الدخول إلى Google (رمز %1$s)</string>
     <string name="account">الحساب</string>
-    <string name="appearance">المظهر واللغة</string>
+    <string name="appearance">المظهر</string>
     <string name="register_title">الاشتراك في دفتري</string>
     <string name="register">اشتراك</string>
     <string name="your_name">الاسم</string>
@@ -190,4 +190,7 @@
         <item>ما المدينة التي ولدت فيها؟</item>
         <item>ما اسم أول مدرسة درست فيها؟</item>
     </string-array>
+    <string name="update_title">المزايا والتحديثات الجديدة - الإصدار %1$s</string>
+    <string name="update_140_notes">• إضافة النسخ الاحتياطي المحلي التلقائي يومياً إلى Documents/Daftari.\n• إضافة سجل التحديثات الذي يظهر تلقائياً عند تثبيت إصدار جديد.\n• تنظيم الإعدادات: نقل اللغة إلى قسم عام وإخفاء خياري ترتيب العملاء وإخفاء الأرصدة.</string>
+    <string name="update_acknowledge">فهمت، متابعة</string>
 </resources>
