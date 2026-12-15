@@ -215,8 +215,21 @@ object LocalBackup {
             if (current == null && previous != null) {
                 check(previous.renameTo(FILE_NAME)) { "تعذرت استعادة النسخة السابقة" }
                 current = dir.findFile(FILE_NAME)
-            } else if (current != null) {
-                previous?.delete()
+            } else if (current != null && previous != null) {
+                // عند إغلاق التطبيق أثناء تبديل الملف، لا نحذف السابق قبل فحص الجديد.
+                val currentIsValid = try {
+                    validateArchive(context, current)
+                    true
+                } catch (_: Exception) {
+                    false
+                }
+                if (currentIsValid) {
+                    previous.delete()
+                } else {
+                    current.delete()
+                    check(previous.renameTo(FILE_NAME)) { "تعذرت استعادة النسخة السليمة السابقة" }
+                    current = dir.findFile(FILE_NAME)
+                }
             }
 
             dir.findFile(TEMP_NAME)?.delete()
