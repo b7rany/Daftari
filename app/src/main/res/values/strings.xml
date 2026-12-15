@@ -120,9 +120,9 @@
     <string name="drive_sync">Google Drive</string>
     <string name="drive_upload">رفع نسخة إلى Drive</string>
     <string name="drive_restore">استرجاع من Drive</string>
-    <string name="local_backup_auto">نسخ احتياطي محلي تلقائي يومي</string>
-    <string name="local_backup_auto_desc">حفظ نسخة JSON يومياً في Documents/Daftari على ذاكرة الجهاز</string>
-    <string name="local_backup_permission_required">يلزم السماح بالوصول إلى مساحة التخزين لإنشاء النسخة المحلية</string>
+    <string name="local_backup_auto">Daily automatic local backup</string>
+    <string name="local_backup_auto_desc">Save a JSON copy every day in Documents/Daftari on this device</string>
+    <string name="local_backup_permission_required">Storage permission is required to create the local backup</string>
     <string name="drive_auto">نسخ تلقائي يومي</string>
     <string name="no_drive_backup">لا توجد نسخة في Drive</string>
     <string name="designed_by">إعداد وبرمجة</string>
