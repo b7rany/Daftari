@@ -335,7 +335,11 @@ fun UpdateNotice() {
     var showNotice by remember { mutableStateOf(false) }
 
     androidx.compose.runtime.LaunchedEffect(userName, lockEnabled, Session.unlocked) {
-        if (userName.isBlank()) {\n            prefs.edit().putInt("last_seen_version_code", currentVersion).apply()\n            return@LaunchedEffect\n        }\n        if (lockEnabled && !Session.unlocked) return@LaunchedEffect
+        if (userName.isBlank()) {
+            prefs.edit().putInt("last_seen_version_code", currentVersion).apply()
+            return@LaunchedEffect
+        }
+        if (lockEnabled && !Session.unlocked) return@LaunchedEffect
         val lastSeen = prefs.getInt("last_seen_version_code", -1)
         if (lastSeen == -1) {
             // أول تشغيل لحساب موجود من إصدار قديم: اعرض سجل 1.4.0 مرة واحدة.
