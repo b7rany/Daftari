@@ -115,6 +115,15 @@
     <string name="backup">النسخ الاحتياطي</string>
     <string name="backup_export">حفظ نسخة في ملف</string>
     <string name="backup_restore">استرجاع من ملف</string>
+    <string name="local_backup_title">Local device backup</string>
+    <string name="local_backup_folder">Choose Documents folder</string>
+    <string name="local_backup_folder_selected">Folder selected — Daftari folder is created automatically</string>
+    <string name="local_backup_folder_not_selected">Choose the Documents folder once to enable automatic backup</string>
+    <string name="local_backup_now">Create local backup now</string>
+    <string name="local_backup_path">Documents/Daftari/daftari-backup.zip</string>
+    <string name="local_backup_restore">Restore local backup</string>
+    <string name="local_backup_done">Local backup saved successfully</string>
+    <string name="local_backup_folder_error">Could not access the selected folder</string>
     <string name="restore_warning">الاسترجاع سيستبدل كل البيانات الحالية. هل تريد المتابعة؟</string>
     <string name="last_sync">آخر رفع: %1$s</string>
     <string name="drive_sync">Google Drive</string>
