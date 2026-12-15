@@ -7,10 +7,12 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.documentfile.provider.DocumentFile
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -37,6 +39,9 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneOffset
 import java.util.concurrent.TimeUnit
+import java.util.zip.ZipInputStream
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 // ======================= الإشعارات =======================
 
@@ -47,6 +52,8 @@ private const val NOTIFICATION_DRIVE_ID = 1002
 private const val WORK_DUE = "due_reminders"
 private const val WORK_DRIVE = "drive_backup"
 private const val WORK_DRIVE_CHANGE = "drive_backup_after_change"
+private const val WORK_LOCAL_BACKUP = "local_backup_daily"
+private const val WORK_LOCAL_BACKUP_CHANGE = "local_backup_after_change"
 
 fun createNotificationChannel(context: Context) {
     val channel = NotificationChannel(
@@ -154,6 +161,160 @@ fun scheduleDueReminders(context: Context) {
 
     WorkManager.getInstance(context)
         .enqueueUniquePeriodicWork(WORK_DUE, ExistingPeriodicWorkPolicy.KEEP, request)
+}
+
+
+// ======================= النسخ الاحتياطي المحلي =======================
+
+object LocalBackup {
+    private const val PREFS = "local_backup"
+    private const val TREE_URI = "documents_tree_uri"
+    private const val FOLDER_NAME = "Daftari"
+    private const val FILE_NAME = "daftari-backup.zip"
+    private const val TEMP_NAME = "daftari-backup.tmp.zip"
+    private const val PREVIOUS_NAME = "daftari-backup.previous.zip"
+    private val mutex = Mutex()
+
+    fun setFolderUri(context: Context, uri: Uri) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(TREE_URI, uri.toString()).apply()
+    }
+
+    fun hasFolder(context: Context): Boolean =
+        !context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(TREE_URI, null).isNullOrBlank()
+
+    private fun folder(context: Context): DocumentFile {
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(TREE_URI, null) ?: error("لم يتم اختيار مجلد النسخ الاحتياطي")
+        val tree = DocumentFile.fromTreeUri(context, Uri.parse(raw))
+            ?: error("مجلد النسخ الاحتياطي غير متاح")
+        require(tree.canWrite()) { "لا توجد صلاحية للكتابة في مجلد النسخ الاحتياطي" }
+        val existing = tree.findFile(FOLDER_NAME)
+        if (existing != null) {
+            require(existing.isDirectory) { "يوجد ملف باسم Daftari بدلاً من المجلد" }
+            return existing
+        }
+        return tree.createDirectory(FOLDER_NAME)
+            ?: error("تعذر إنشاء مجلد Daftari")
+    }
+
+    fun hasBackup(context: Context): Boolean = try {
+        folder(context).findFile(FILE_NAME)?.let { it.isFile && it.length() > 0L } == true
+    } catch (_: Exception) {
+        false
+    }
+
+    suspend fun create(context: Context) = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val dir = folder(context)
+
+            // استعادة النسخة السابقة تلقائياً إذا انقطع التطبيق أثناء تبديل الملف.
+            var current = dir.findFile(FILE_NAME)
+            val previous = dir.findFile(PREVIOUS_NAME)
+            if (current == null && previous != null) {
+                check(previous.renameTo(FILE_NAME)) { "تعذرت استعادة النسخة السابقة" }
+                current = dir.findFile(FILE_NAME)
+            } else if (current != null) {
+                previous?.delete()
+            }
+
+            dir.findFile(TEMP_NAME)?.delete()
+            val temp = dir.createFile("application/zip", TEMP_NAME)
+                ?: error("تعذر إنشاء ملف النسخة المؤقت")
+
+            var movedOld = false
+            try {
+                Backup.exportTo(context, Db.dao(context), temp.uri, updateLastBackup = false)
+                validateArchive(context, temp)
+
+                current = dir.findFile(FILE_NAME)
+                if (current != null) {
+                    check(current.renameTo(PREVIOUS_NAME)) {
+                        "تعذر الاحتفاظ بالنسخة السابقة قبل التحديث"
+                    }
+                    movedOld = true
+                }
+
+                check(temp.renameTo(FILE_NAME)) {
+                    "تعذر اعتماد النسخة الجديدة؛ بقيت النسخة السابقة محفوظة"
+                }
+                val finalFile = dir.findFile(FILE_NAME)
+                    ?: error("لم يتم العثور على النسخة بعد حفظها")
+                validateArchive(context, finalFile)
+
+                if (movedOld) dir.findFile(PREVIOUS_NAME)?.delete()
+                AppSettings.setLastBackup(System.currentTimeMillis())
+            } catch (e: Exception) {
+                dir.findFile(TEMP_NAME)?.delete()
+                if (movedOld && dir.findFile(FILE_NAME) == null) {
+                    dir.findFile(PREVIOUS_NAME)?.renameTo(FILE_NAME)
+                }
+                throw e
+            }
+        }
+    }
+
+    private fun validateArchive(context: Context, file: DocumentFile) {
+        val json = context.contentResolver.openInputStream(file.uri)?.use { input ->
+            ZipInputStream(input).use { zip ->
+                var found: String? = null
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    if (entry.name == "backup.json") {
+                        found = zip.readBytes().toString(Charsets.UTF_8)
+                        break
+                    }
+                    zip.closeEntry()
+                }
+                found
+            }
+        } ?: error("تعذرت قراءة النسخة المحلية")
+        val root = JSONObject(json)
+        require(root.optString("app") == "daftari" &&
+            root.has("customers") && root.has("entries")) {
+            "ملف النسخة المحلية غير مكتمل"
+        }
+    }
+
+    suspend fun restore(context: Context) = withContext(Dispatchers.IO) {
+        val file = folder(context).findFile(FILE_NAME)
+            ?: error("لا توجد نسخة محلية للاستعادة")
+        require(file.length() > 0L) { "ملف النسخة المحلية فارغ" }
+        Backup.importFrom(context, Db.dao(context), file.uri)
+    }
+}
+
+class LocalBackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+    override suspend fun doWork(): Result {
+        if (!LocalBackup.hasFolder(applicationContext)) return Result.success()
+        return try {
+            LocalBackup.create(applicationContext)
+            Result.success()
+        } catch (e: Exception) {
+            if (runAttemptCount < 3) Result.retry() else Result.failure()
+        }
+    }
+}
+
+/** نسخة محلية يومية، لا تحتاج إلى الإنترنت. */
+fun scheduleLocalBackup(context: Context) {
+    if (!LocalBackup.hasFolder(context)) return
+    val request = PeriodicWorkRequestBuilder<LocalBackupWorker>(24, TimeUnit.HOURS).build()
+    WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+        WORK_LOCAL_BACKUP, ExistingPeriodicWorkPolicy.KEEP, request
+    )
+}
+
+/** تحديث النسخة المحلية بعد التغييرات مع مهلة قصيرة لتجميع التعديلات المتتابعة. */
+fun scheduleLocalBackupOnChange(context: Context) {
+    if (!LocalBackup.hasFolder(context)) return
+    val request = OneTimeWorkRequestBuilder<LocalBackupWorker>()
+        .setInitialDelay(30, TimeUnit.SECONDS)
+        .build()
+    WorkManager.getInstance(context).enqueueUniqueWork(
+        WORK_LOCAL_BACKUP_CHANGE, ExistingWorkPolicy.REPLACE, request
+    )
 }
 
 // ======================= Google Drive =======================
