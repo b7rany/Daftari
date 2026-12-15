@@ -161,6 +161,7 @@ fun SettingsScreen(
     val lockEnabled by AppSettings.lockEnabled.collectAsState()
     val reminders by AppSettings.reminders.collectAsState()
     val driveAuto by AppSettings.driveAuto.collectAsState()
+    val localAuto by AppSettings.localAuto.collectAsState()
     val hideBalances by AppSettings.hideBalances.collectAsState()
     val customerSort by AppSettings.customerSort.collectAsState()
     val backgroundUri by AppSettings.backgroundUri.collectAsState()
@@ -197,6 +198,16 @@ fun SettingsScreen(
     var busy by rememberSaveable { mutableStateOf(false) }
 
     fun toast(@StringRes id: Int) = Toast.makeText(context, id, Toast.LENGTH_SHORT).show()
+    val localStoragePermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            AppSettings.setLocalAuto(true)
+            setLocalDailyBackup(context, true)
+        } else {
+            toast(R.string.local_backup_permission_required)
+        }
+    }
     val never = stringResource(R.string.never)
     fun timeOrNever(t: Long) = if (t > 0) formatDateTime(t) else never
 
@@ -505,6 +516,29 @@ fun SettingsScreen(
                 title = stringResource(R.string.backup_restore),
                 enabled = !busy
             ) { confirm = SettingsConfirm.FILE_RESTORE }
+            SettingsSwitchRow(
+                title = stringResource(R.string.local_backup_auto),
+                subtitle = stringResource(R.string.local_backup_auto_desc),
+                checked = localAuto,
+                enabled = !busy
+            ) { on ->
+                if (on) {
+                    if (Build.VERSION.SDK_INT <= 28 &&
+                        ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.WRITE_EXTERNAL_STORAGE
+                        ) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        localStoragePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                    } else {
+                        AppSettings.setLocalAuto(true)
+                        setLocalDailyBackup(context, true)
+                    }
+                } else {
+                    AppSettings.setLocalAuto(false)
+                    setLocalDailyBackup(context, false)
+                }
+            }
             HorizontalDivider()
 
             // ---------- Google Drive ----------
