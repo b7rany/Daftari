@@ -264,7 +264,8 @@ class LocalDailyBackupWorker(ctx: Context, params: WorkerParameters) : Coroutine
             AppSettings.setLastBackup(System.currentTimeMillis())
             Result.success()
         } catch (e: Exception) {
-            if (runAttemptCount < 3) Result.retry() else Result.failure()
+            // إعادة المحاولة بدلاً من إيقاف النسخ الدوري نهائياً عند تعثر مؤقت.
+            Result.retry()
         }
     }
 }
