@@ -84,6 +84,15 @@
     <string name="backup">النسخ الاحتياطي</string>
     <string name="backup_export">حفظ نسخة في ملف</string>
     <string name="backup_restore">استرجاع من ملف</string>
+    <string name="local_backup_title">النسخ الاحتياطي على الجهاز</string>
+    <string name="local_backup_folder">اختيار مجلد المستندات</string>
+    <string name="local_backup_folder_selected">تم اختيار المجلد — سيتم إنشاء مجلد دفتري تلقائياً</string>
+    <string name="local_backup_folder_not_selected">اختر مجلد المستندات مرة واحدة لتفعيل النسخ التلقائي</string>
+    <string name="local_backup_now">إنشاء نسخة محلية الآن</string>
+    <string name="local_backup_path">Documents/Daftari/daftari-backup.zip</string>
+    <string name="local_backup_restore">استعادة النسخة المحلية</string>
+    <string name="local_backup_done">تم حفظ النسخة الاحتياطية على الجهاز بنجاح</string>
+    <string name="local_backup_folder_error">تعذر الوصول إلى المجلد المحدد</string>
     <string name="restore_warning">الاسترجاع سيستبدل كل البيانات الحالية. هل تريد المتابعة؟</string>
     <string name="last_backup">آخر نسخة: %1$s</string>
     <string name="last_sync">آخر رفع: %1$s</string>
