@@ -269,15 +269,17 @@ fun AppNavigation() {
     val security = remember { SecurityStore(context) }
     val lockEnabled by AppSettings.lockEnabled.collectAsState()
 
-    if (lockEnabled && security.isSet && !Session.unlocked) {
-        LockScreen(security = security, onUnlocked = { Session.unlocked = true })
+    // يجب إكمال إنشاء الملف الشخصي وإعداد كلمة المرور قبل السماح بدخول الدفتر.
+    // هذا الشرط يغطي أيضاً التثبيتات القديمة التي لديها اسم مستخدم محفوظاً
+    // لكنها لا تملك كلمة مرور/سؤال استعادة.
+    val userName by AppSettings.userName.collectAsState()
+    if (userName.isBlank() || !security.isSet) {
+        RegisterScreen(security = security)
         return
     }
 
-    // الاشتراك عند أول تشغيل (بعد فتح القفل إن كان مفعلاً)
-    val userName by AppSettings.userName.collectAsState()
-    if (userName.isBlank()) {
-        RegisterScreen(security = security)
+    if (lockEnabled && !Session.unlocked) {
+        LockScreen(security = security, onUnlocked = { Session.unlocked = true })
         return
     }
 
