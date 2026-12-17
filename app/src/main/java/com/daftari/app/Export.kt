@@ -27,7 +27,7 @@ object StatementExport {
     private fun newFile(context: Context, customer: Customer, ext: String): File {
         val dir = File(context.cacheDir, "pdf").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
-        return File(dir, "Daftari-${customer.id}-${System.currentTimeMillis()}.$ext")
+        return File(dir, "Deoni-${customer.id}-${System.currentTimeMillis()}.$ext")
     }
 
     fun share(context: Context, file: File) {
@@ -50,7 +50,7 @@ object StatementExport {
     /** إيصال PDF مستقل للعملية، مع إبقاء سجل الحساب كما هو. */
     fun receipt(context: Context, customer: Customer, entry: LedgerEntry, currencyId: Long): File {
         val dir = File(context.cacheDir, "pdf").apply { mkdirs() }
-        val file = File(dir, "Daftari-receipt-${entry.id}-${System.currentTimeMillis()}.pdf")
+        val file = File(dir, "Deoni-receipt-${entry.id}-${System.currentTimeMillis()}.pdf")
         val document = PdfDocument()
         try {
             val page = document.startPage(PdfDocument.PageInfo.Builder(595, 842, 1).create())
