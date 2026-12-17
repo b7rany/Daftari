@@ -1,5 +1,5 @@
 
-name: Build Daftari APK
+name: Build Deoni APK
 
 on:
   workflow_dispatch:
@@ -7,12 +7,12 @@ on:
       version:
         description: "رقم الإصدار"
         required: true
-        default: "1.4.0"
+        default: "1.5.0"
         type: string
       version_code:
         description: "رقم البناء"
         required: true
-        default: "34"
+        default: "35"
         type: string
       release:
         description: "نشر الإصدار في GitHub Releases"
@@ -50,7 +50,7 @@ jobs:
   build:
     if: github.event_name != 'pull_request'
     needs: validate
-    name: Build Signed Daftari APK
+    name: Build Signed Deoni APK
     runs-on: ubuntu-latest
 
     steps:
@@ -86,8 +86,8 @@ jobs:
             echo "VERSION_NAME=${{ inputs.version }}" >> "$GITHUB_ENV"
             echo "VERSION_CODE=${{ inputs.version_code }}" >> "$GITHUB_ENV"
           else
-            echo "VERSION_NAME=1.4.0" >> "$GITHUB_ENV"
-            echo "VERSION_CODE=34" >> "$GITHUB_ENV"
+            echo "VERSION_NAME=1.5.0" >> "$GITHUB_ENV"
+            echo "VERSION_CODE=35" >> "$GITHUB_ENV"
           fi
 
       - name: Make Gradle executable
@@ -105,7 +105,9 @@ jobs:
 
       - name: Verify APK
         run: |
-          APK="app/build/outputs/apk/release/app-release.apk"
+          SOURCE_APK="app/build/outputs/apk/release/app-release.apk"
+          APK="app/build/outputs/apk/release/Deoni.apk"
+          cp "$SOURCE_APK" "$APK"
 
           if [ ! -s "$APK" ]; then
             echo "Release APK not found"
@@ -118,16 +120,16 @@ jobs:
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Daftari-${{ github.event.inputs.version || '1.4.0' }}-Release
-          path: app/build/outputs/apk/release/app-release.apk
+          name: Deoni-${{ github.event.inputs.version || '1.5.0' }}-Release
+          path: app/build/outputs/apk/release/Deoni.apk
           if-no-files-found: error
           retention-days: 30
 
       - name: Publish GitHub Release
-        if: github.event_name == 'workflow_dispatch' && inputs.release == true
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.release == true)
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ inputs.version }}
-          name: Daftari v${{ inputs.version }}
+          tag_name: v${{ github.event.inputs.version || '1.5.0' }}
+          name: Deoni v${{ github.event.inputs.version || '1.5.0' }}
           generate_release_notes: true
-          files: app/build/outputs/apk/release/app-release.apk
+          files: app/build/outputs/apk/release/Deoni.apk

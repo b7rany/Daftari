@@ -107,7 +107,7 @@
     <string name="currency_sar">ريال سعودي</string>
     <string name="currency_usd">دولار أمريكي</string>
 
-    <!-- إضافات Dialogs.kt -->
+    <!-- ===== إضافات ملف 21: Dialogs.kt ===== -->
     <string name="add_entry">إضافة عملية</string>
     <string name="edit_entry">تعديل العملية</string>
     <string name="no_due_date">بدون</string>
@@ -115,7 +115,7 @@
     <string name="error_name_required">الاسم مطلوب</string>
     <string name="error_invalid_amount">أدخل مبلغًا صحيحًا</string>
 
-    <!-- إضافات Settings.kt -->
+    <!-- ===== إضافات ملف 22: Settings.kt ===== -->
     <string name="general">عام</string>
     <string name="app_lock_desc">طلب كلمة السر عند فتح التطبيق</string>
     <string name="biometric_subtitle">تحقق من هويتك للمتابعة</string>
@@ -191,8 +191,12 @@
         <item>ما اسم أول مدرسة درست فيها؟</item>
     </string-array>
     <string name="update_title">المزايا والتحديثات الجديدة - الإصدار %1$s</string>
-    <string name="update_140_notes">• أرشفة العملاء واستعادتهم مع الاحتفاظ بكامل الحركات والمرفقات.\n• نسخ المرفقات داخل النسخ الاحتياطية المحلية وGoogle Drive واستعادتها.\n• تقارير مالية لليوم والشهر والسنة، وإيصال PDF مستقل لكل عملية.\n• التذكيرات أصبحت يدوية عبر واتساب دون تنبيهات تلقائية في الخلفية.\n• حفظ النسخ المحلية في Documents/deoni.</string>
+    <string name="update_140_notes">• أرشفة العملاء واستعادتهم مع الاحتفاظ بكامل الحركات والمرفقات.\n• نسخ المرفقات داخل النسخ الاحتياطية المحلية وGoogle Drive واستعادتها.\n• تقارير مالية لليوم والشهر والسنة، وإيصال PDF مستقل لكل عملية.\n• التذكيرات أصبحت يدوية عبر واتساب دون تنبيهات تلقائية في الخلفية.\n• حفظ النسخ المحلية في Documents/deoni، مع الحفاظ على النسخ القديمة.</string>
     <string name="update_acknowledge">فهمت، متابعة</string>
+    <string name="update_available_title">يتوفر تحديث جديد لتطبيق ديوني</string>
+    <string name="update_available_message">يتوفر إصدار أحدث (%1$s). حمّل آخر إصدار للاستفادة من التحسينات الجديدة.</string>
+    <string name="update_download">تحميل التحديث</string>
+    <string name="update_later">لاحقاً</string>
 
     <string name="active_customers">العملاء النشطون</string>
     <string name="archived_customers">الأرشيف</string>

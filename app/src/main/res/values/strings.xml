@@ -44,7 +44,7 @@
     <string name="auto_backup_desc">Daily backup when online</string>
     <string name="about">About</string>
     <string name="about_app">About the app</string>
-    <string name="about_desc">A simple ledger for your customer accounts in multiple currencies</string>
+    <string name="about_desc">A simple debt ledger for managing customer accounts in multiple currencies</string>
     <string name="version">Version</string>
     <string name="designer">Designed &amp; developed by</string>
     <string name="whatsapp">Contact via WhatsApp</string>
@@ -188,8 +188,12 @@
         <item>What was your first school?</item>
     </string-array>
     <string name="update_title">What’s new - version %1$s</string>
-    <string name="update_140_notes">• Archive and restore customers while preserving all transactions and attachments.\n• Include attachments in local and Google Drive backups and restore them.\n• Daily, monthly and yearly financial reports, plus a separate PDF receipt for each entry.\n• Reminders are manual through WhatsApp; no automatic background due alerts.\n• Save local backups in Documents/deoni.</string>
+    <string name="update_140_notes">• Archive and restore customers while preserving all transactions and attachments.\n• Include attachments in local and Google Drive backups and restore them.\n• Daily, monthly and yearly financial reports, plus a separate PDF receipt for each entry.\n• Reminders are manual through WhatsApp; no automatic background due alerts.\n• Save local backups in Documents/deoni while leaving older backups untouched.</string>
     <string name="update_acknowledge">Got it, continue</string>
+    <string name="update_available_title">Deoni update available</string>
+    <string name="update_available_message">A newer version (%1$s) is available. Download the latest version to get the newest improvements.</string>
+    <string name="update_download">Download update</string>
+    <string name="update_later">Later</string>
 
     <string name="active_customers">Active customers</string>
     <string name="archived_customers">Archive</string>

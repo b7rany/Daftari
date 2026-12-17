@@ -9,8 +9,8 @@
     <application
         android:name=".DaftariApp"
         android:allowBackup="false"
-        android:icon="@drawable/daftari_icon"
-        android:roundIcon="@drawable/daftari_icon"
+        android:icon="@drawable/deoni_icon"
+        android:roundIcon="@drawable/deoni_icon"
         android:label="@string/app_name"
         android:localeConfig="@xml/locales_config"
         android:supportsRtl="true"

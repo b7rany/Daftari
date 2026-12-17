@@ -708,7 +708,7 @@ object Backup {
         val root = JSONObject(text)
 
         require(root.optString("app") == "daftari") {
-            "ملف النسخة الاحتياطية غير تابع لتطبيق دفتري"
+            "ملف النسخة الاحتياطية غير تابع لتطبيق ديوني"
         }
 
         val format = root.optInt("format", 1)
