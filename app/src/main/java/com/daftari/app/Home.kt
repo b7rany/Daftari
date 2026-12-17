@@ -516,6 +516,9 @@ fun ReportsScreen(dao: LedgerDao) {
     val hidden by AppSettings.hideBalances.collectAsState()
     val customers by remember(currencyId) { dao.customersWithBalance(currencyId) }
         .collectAsState(initial = emptyList())
+    val archived by remember(currencyId) { dao.archivedCustomersWithBalance(currencyId) }
+        .collectAsState(initial = emptyList())
+    val allCustomers = customers + archived
     val entries by produceState(initialValue = emptyList<LedgerEntry>(), currencyId) {
         value = dao.allEntries().filter { it.currencyId == currencyId }
     }
@@ -532,7 +535,7 @@ fun ReportsScreen(dao: LedgerDao) {
     }
     val credit = periodEntries.filter { it.type > 0 }.sumOf { it.amount }
     val debit = periodEntries.filter { it.type < 0 }.sumOf { it.amount }
-    val top = customers.filter { it.balance < 0 }.sortedBy { it.balance }.take(5)
+    val top = allCustomers.filter { it.balance < 0 }.sortedBy { it.balance }.take(5)
     val mask = "••••"
 
     Scaffold(
@@ -541,7 +544,7 @@ fun ReportsScreen(dao: LedgerDao) {
     ) { padding ->
         LazyColumn(Modifier.padding(padding)) {
             item { CurrencyChips(currencyId, Modifier.padding(16.dp)) }
-            item { TotalsCard(customers, currencyId, hidden) }
+            item { TotalsCard(allCustomers, currencyId, hidden) }
             item {
                 Text(
                     stringResource(R.string.report_period),
