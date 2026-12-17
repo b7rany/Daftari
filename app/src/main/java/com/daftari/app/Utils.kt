@@ -445,7 +445,7 @@ object PdfExport {
             val dir = File(context.cacheDir, "pdf").apply { mkdirs() }
             dir.listFiles()?.forEach { it.delete() }
             val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
-            val file = File(dir, "Daftari-${customer.id}-$stamp.pdf")
+            val file = File(dir, "Deoni-${customer.id}-$stamp.pdf")
             file.outputStream().use { doc.writeTo(it) }
             return file
         } finally {
