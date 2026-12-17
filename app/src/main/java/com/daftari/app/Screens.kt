@@ -759,7 +759,7 @@ fun LockScreen(security: SecurityStore, onUnlocked: () -> Unit) {
             TextButton(onClick = { recovering = true; error = null }) {
                 Text(stringResource(R.string.forgot_password))
             }
-            Text("تطبيق دفتري", style = MaterialTheme.typography.bodyMedium)
+            Text("تطبيق ديوني", style = MaterialTheme.typography.bodyMedium)
             Text("برمجة طارق البحراني", style = MaterialTheme.typography.bodySmall)
             Text("الإصدار ${appVersion(context)}", style = MaterialTheme.typography.bodySmall)
         } else {
