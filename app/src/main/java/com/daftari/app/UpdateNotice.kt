@@ -35,7 +35,7 @@ private fun compareVersions(left: String, right: String): Int {
 private suspend fun fetchLatestDeoniRelease(): DeoniRelease? = withContext(Dispatchers.IO) {
     var connection: HttpURLConnection? = null
     try {
-        connection = (URL("https://api.github.com/repos/b7rany/Daftari/releases/latest")
+        connection = (URL("https://api.github.com/repos/b7rany/Deoni/releases/latest")
             .openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 8000
