@@ -283,7 +283,6 @@ fun EntryDialog(
                     if (due <= System.currentTimeMillis()) {
                         Text(stringResource(R.string.due_passed), color = DebitRed)
                     }
-                    }
                 }
 
                 OutlinedButton(
