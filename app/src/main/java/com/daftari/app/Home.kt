@@ -461,17 +461,45 @@ fun HomeScreen(dao: LedgerDao, onOpenCustomer: (Long) -> Unit, onOpenSettings: (
 fun CustomersScreen(dao: LedgerDao, onOpenCustomer: (Long) -> Unit) {
     val currencyId by AppSettings.currencyId.collectAsState()
     val hidden by AppSettings.hideBalances.collectAsState()
-    val customers by remember(currencyId) { dao.customersWithBalance(currencyId) }
+    var showArchived by rememberSaveable { mutableStateOf(false) }
+    val active by remember(currencyId) { dao.customersWithBalance(currencyId) }
+        .collectAsState(initial = emptyList())
+    val archived by remember(currencyId) { dao.archivedCustomersWithBalance(currencyId) }
         .collectAsState(initial = emptyList())
     var query by rememberSaveable { mutableStateOf("") }
+    val customers = if (showArchived) archived else active
 
     Scaffold(
         topBar = { TopAppBar(title = { Text(stringResource(R.string.tab_customers)) }) },
         bottomBar = { BottomBar() }
     ) { padding ->
         LazyColumn(Modifier.padding(padding)) {
+            item {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = !showArchived,
+                        onClick = { showArchived = false },
+                        label = { Text(stringResource(R.string.active_customers)) }
+                    )
+                    FilterChip(
+                        selected = showArchived,
+                        onClick = { showArchived = true },
+                        label = { Text(stringResource(R.string.archived_customers)) }
+                    )
+                }
+            }
             item { CurrencyChips(currencyId, Modifier.padding(horizontal = 16.dp)) }
             item { SearchBox(query) { query = it } }
+            if (customers.isEmpty()) item {
+                Text(
+                    stringResource(if (showArchived) R.string.no_archived_customers else R.string.empty_customers),
+                    Modifier.fillMaxWidth().padding(32.dp),
+                    textAlign = TextAlign.Center
+                )
+            }
             items(customers.sortedBy { it.name.lowercase() }.matching(query), key = { it.id }) { c ->
                 CustomerCard(c, currencyId, hidden) { onOpenCustomer(c.id) }
             }
@@ -488,8 +516,24 @@ fun ReportsScreen(dao: LedgerDao) {
     val hidden by AppSettings.hideBalances.collectAsState()
     val customers by remember(currencyId) { dao.customersWithBalance(currencyId) }
         .collectAsState(initial = emptyList())
-    // أكبر خمسة عملاء عليهم مبالغ
+    val entries by produceState(initialValue = emptyList<LedgerEntry>(), currencyId) {
+        value = dao.allEntries().filter { it.currencyId == currencyId }
+    }
+    var period by rememberSaveable { mutableStateOf(1) }
+    val today = java.time.LocalDate.now()
+    val periodEntries = entries.filter { entry ->
+        val date = java.time.Instant.ofEpochMilli(entry.date)
+            .atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        when (period) {
+            0 -> date == today
+            2 -> date.year == today.year
+            else -> date.year == today.year && date.month == today.month
+        }
+    }
+    val credit = periodEntries.filter { it.type > 0 }.sumOf { it.amount }
+    val debit = periodEntries.filter { it.type < 0 }.sumOf { it.amount }
     val top = customers.filter { it.balance < 0 }.sortedBy { it.balance }.take(5)
+    val mask = "••••"
 
     Scaffold(
         topBar = { TopAppBar(title = { Text(stringResource(R.string.tab_reports)) }) },
@@ -498,6 +542,41 @@ fun ReportsScreen(dao: LedgerDao) {
         LazyColumn(Modifier.padding(padding)) {
             item { CurrencyChips(currencyId, Modifier.padding(16.dp)) }
             item { TotalsCard(customers, currencyId, hidden) }
+            item {
+                Text(
+                    stringResource(R.string.report_period),
+                    Modifier.padding(start = 16.dp, top = 16.dp, bottom = 6.dp),
+                    fontWeight = FontWeight.Bold
+                )
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    FilterChip(selected = period == 0, onClick = { period = 0 }, label = { Text(stringResource(R.string.report_daily)) })
+                    FilterChip(selected = period == 1, onClick = { period = 1 }, label = { Text(stringResource(R.string.report_monthly)) })
+                    FilterChip(selected = period == 2, onClick = { period = 2 }, label = { Text(stringResource(R.string.report_yearly)) })
+                }
+            }
+            item {
+                Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(stringResource(R.string.report_credit_period))
+                            Text(if (hidden) mask else formatAmount(credit), color = creditColor(), fontWeight = FontWeight.Bold)
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(stringResource(R.string.report_debit_period))
+                            Text(if (hidden) mask else formatAmount(debit), color = debitColor(), fontWeight = FontWeight.Bold)
+                        }
+                        HorizontalDivider()
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(stringResource(R.string.net), fontWeight = FontWeight.Bold)
+                            val net = credit - debit
+                            Text(if (hidden) mask else arrowAmount(net), color = balanceColor(net), fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
             item {
                 Text(
                     stringResource(R.string.top_debtors),

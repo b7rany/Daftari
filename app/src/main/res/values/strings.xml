@@ -121,7 +121,7 @@
     <string name="drive_upload">رفع نسخة إلى Drive</string>
     <string name="drive_restore">استرجاع من Drive</string>
     <string name="local_backup_auto">Daily automatic local backup</string>
-    <string name="local_backup_auto_desc">Save a JSON copy every day in Documents/Daftari on this device</string>
+    <string name="local_backup_auto_desc">Save a JSON copy every day in Documents/daftari on this device</string>
     <string name="local_backup_permission_required">Storage permission is required to create the local backup</string>
     <string name="drive_auto">نسخ تلقائي يومي</string>
     <string name="no_drive_backup">لا توجد نسخة في Drive</string>
@@ -190,4 +190,21 @@
     <string name="update_title">What’s new - version %1$s</string>
     <string name="update_140_notes">• Added automatic daily local backups to Documents/Daftari.\n• Added an update log that appears automatically after installing a new version.\n• Organized settings: moved language to General and hid customer sorting and balance-hiding options.</string>
     <string name="update_acknowledge">Got it, continue</string>
+
+    <string name="active_customers">Active customers</string>
+    <string name="archived_customers">Archive</string>
+    <string name="no_archived_customers">No archived customers</string>
+    <string name="archive_customer">Archive customer</string>
+    <string name="restore_customer">Restore customer</string>
+    <string name="archive_customer_confirm">The customer will be moved to the archive with all transactions and attachments preserved. Continue?</string>
+    <string name="restore_customer_confirm">This customer will return to the active customer list. Continue?</string>
+    <string name="payment_receipt">Transaction receipt</string>
+    <string name="manual_reminder">Send manual WhatsApp reminder</string>
+    <string name="manual_reminder_message">Payment reminder for %1$s: amount %2$s %3$s, due %4$s.</string>
+    <string name="report_period">Period</string>
+    <string name="report_daily">Today</string>
+    <string name="report_monthly">This month</string>
+    <string name="report_yearly">This year</string>
+    <string name="report_credit_period">Credit entries during period</string>
+    <string name="report_debit_period">Debit entries during period</string>
 </resources>

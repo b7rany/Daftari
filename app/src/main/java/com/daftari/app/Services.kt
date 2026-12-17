@@ -165,6 +165,11 @@ fun scheduleDueReminders(context: Context) {
         .enqueueUniquePeriodicWork(WORK_DUE, ExistingPeriodicWorkPolicy.KEEP, request)
 }
 
+/** يلغي أي تذكير آلي سبق جدولته في إصدار أقدم. */
+fun disableAutomaticDueReminders(context: Context) {
+    WorkManager.getInstance(context).cancelUniqueWork(WORK_DUE)
+}
+
 // ======================= Google Drive =======================
 
 object DriveSync {
@@ -257,7 +262,7 @@ class LocalDailyBackupWorker(ctx: Context, params: WorkerParameters) : Coroutine
         if (!AppSettings.localAuto.value) return Result.success()
 
         return try {
-            val json = Backup.toJson(Db.dao(applicationContext))
+            val json = Backup.toJson(applicationContext, Db.dao(applicationContext))
             withContext(Dispatchers.IO) {
                 saveLocalJsonBackup(applicationContext, json)
             }
@@ -280,7 +285,7 @@ private fun saveLocalJsonBackup(context: Context, json: String) {
             put(MediaStore.MediaColumns.MIME_TYPE, "application/json")
             put(
                 MediaStore.MediaColumns.RELATIVE_PATH,
-                Environment.DIRECTORY_DOCUMENTS + "/Daftari"
+                Environment.DIRECTORY_DOCUMENTS + "/daftari"
             )
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
@@ -312,7 +317,7 @@ private fun saveLocalJsonBackup(context: Context, json: String) {
 
         val directory = File(
             Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS),
-            "Daftari"
+            "daftari"
         )
         if (!directory.exists() && !directory.mkdirs()) {
             error("تعذر إنشاء مجلد النسخ المحلية")

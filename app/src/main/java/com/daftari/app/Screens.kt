@@ -173,6 +173,7 @@ fun LedgerScreen(dao: LedgerDao, customerId: Long, onBack: () -> Unit) {
     var editCustomer by remember { mutableStateOf(false) }
     var confirmClose by remember { mutableStateOf(false) }
     var confirmDeleteCustomer by remember { mutableStateOf(false) }
+    var confirmArchiveCustomer by remember { mutableStateOf(false) }
     var shareDialog by remember { mutableStateOf(false) }
     var oldestFirst by rememberSaveable { mutableStateOf(false) }
 
@@ -236,6 +237,12 @@ fun LedgerScreen(dao: LedgerDao, customerId: Long, onBack: () -> Unit) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.edit_customer)) },
                                 onClick = { menu = false; editCustomer = true }
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Text(stringResource(if (customer?.archived == true) R.string.restore_customer else R.string.archive_customer))
+                                },
+                                onClick = { menu = false; confirmArchiveCustomer = true }
                             )
                             DropdownMenuItem(
                                 text = {
@@ -452,6 +459,36 @@ fun LedgerScreen(dao: LedgerDao, customerId: Long, onBack: () -> Unit) {
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("عرض المرفق") }
                     }
+                    customer?.let { c ->
+                        TextButton(
+                            onClick = {
+                                selected = null
+                                scope.launch {
+                                    val file = withContext(Dispatchers.IO) {
+                                        StatementExport.receipt(context, c, e, currencyId)
+                                    }
+                                    StatementExport.share(context, file)
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(stringResource(R.string.payment_receipt)) }
+                        if (e.dueDate != null) {
+                            TextButton(
+                                onClick = {
+                                    selected = null
+                                    val message = context.getString(
+                                        R.string.manual_reminder_message,
+                                        c.name,
+                                        formatAmount(e.amount),
+                                        currencyCode(e.currencyId),
+                                        formatDateTime(e.dueDate)
+                                    )
+                                    openWhatsApp(context, c.phone, message)
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text(stringResource(R.string.manual_reminder)) }
+                        }
+                    }
                     TextButton(
                         onClick = { editing = e; selected = null },
                         modifier = Modifier.fillMaxWidth()
@@ -559,6 +596,19 @@ fun LedgerScreen(dao: LedgerDao, customerId: Long, onBack: () -> Unit) {
             }
         )
     }
+
+    // ----- أرشفة العميل أو استعادته دون حذف بياناته -----
+    if (confirmArchiveCustomer) ConfirmDialog(
+        message = stringResource(if (customer?.archived == true) R.string.restore_customer_confirm else R.string.archive_customer_confirm),
+        onDismiss = { confirmArchiveCustomer = false },
+        onConfirm = {
+            confirmArchiveCustomer = false
+            scope.launch {
+                dao.setCustomerArchived(customerId, customer?.archived != true)
+                onBack()
+            }
+        }
+    )
 
     // ----- حذف العميل -----
     if (confirmDeleteCustomer) ConfirmDialog(

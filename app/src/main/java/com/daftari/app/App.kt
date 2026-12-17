@@ -5,17 +5,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-import android.Manifest
 import android.app.Application
-import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -34,7 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -59,6 +54,8 @@ class DaftariApp : Application() {
     override fun onCreate() {
         super.onCreate()
         AppSettings.init(this)
+        disableAutomaticDueReminders(this)
+        DueAlarms.sync(this, emptyList())
 
         // تفعيل المزامنة التلقائية مرة واحدة بعد هذا التحديث بناءً على طلب صاحب التطبيق.
         val migrationPrefs = getSharedPreferences("daftari_migrations", MODE_PRIVATE)
@@ -76,11 +73,6 @@ class DaftariApp : Application() {
                 }
             }
         )
-
-        // أي تغيير في العمليات يعيد جدولة تنبيهات السداد.
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            Db.dao(this@DaftariApp).dueAlarms().collect { DueAlarms.sync(this@DaftariApp, it) }
-        }
 
         if (AppSettings.driveAuto.value) {
             setDriveAutoBackup(this, true)
@@ -109,13 +101,9 @@ class DaftariApp : Application() {
 
 class MainActivity : AppCompatActivity() {
 
-    private val notificationPermission =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         AppSettings.init(this)
-        askNotificationPermission()
 
         setContent {
             val dark = isDarkMode()
@@ -149,15 +137,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun askNotificationPermission() {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            AppSettings.reminders.value &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
-            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
-    }
 }
 
 // ======================= الألوان والوضع الليلي/النهاري =======================
