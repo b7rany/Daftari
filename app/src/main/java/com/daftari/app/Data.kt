@@ -523,6 +523,27 @@ class SecurityStore(context: Context) {
         prefs.edit().clear().commit()
     }
 
+    /** يحتفظ بعدّاد المحاولات الخاطئة حتى لا يؤدي إغلاق التطبيق إلى تجاوز المهلة. */
+    fun lockoutRemainingMs(): Long =
+        (prefs.getLong(LOCKED_UNTIL, 0L) - System.currentTimeMillis()).coerceAtLeast(0L)
+
+    fun recordFailedAttempt(): Long {
+        val now = System.currentTimeMillis()
+        val count = prefs.getInt(FAILED_ATTEMPTS, 0) + 1
+        return if (count >= 5) {
+            prefs.edit().putInt(FAILED_ATTEMPTS, 0)
+                .putLong(LOCKED_UNTIL, now + 30_000L).commit()
+            30_000L
+        } else {
+            prefs.edit().putInt(FAILED_ATTEMPTS, count).commit()
+            0L
+        }
+    }
+
+    fun resetFailedAttempts() {
+        prefs.edit().remove(FAILED_ATTEMPTS).remove(LOCKED_UNTIL).apply()
+    }
+
     private fun store(e: SharedPreferences.Editor, value: String, saltKey: String, hashKey: String) {
         val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
         e.putString(saltKey, Base64.encodeToString(salt, Base64.NO_WRAP))
@@ -542,6 +563,8 @@ class SecurityStore(context: Context) {
         private const val ANS_SALT = "ans_salt"
         private const val ANS_HASH = "ans_hash"
         private const val QUESTION = "question"
+        private const val FAILED_ATTEMPTS = "failed_attempts"
+        private const val LOCKED_UNTIL = "locked_until"
         private const val ITERATIONS = 60_000
 
         private fun hash(value: String, salt: ByteArray): String {
