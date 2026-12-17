@@ -92,7 +92,7 @@
     <string name="drive_upload">رفع نسخة إلى Drive</string>
     <string name="drive_restore">استرجاع من Drive</string>
     <string name="local_backup_auto">نسخ احتياطي محلي تلقائي يومي</string>
-    <string name="local_backup_auto_desc">حفظ نسخة JSON يومياً في Documents/daftari على ذاكرة الجهاز</string>
+    <string name="local_backup_auto_desc">حفظ نسخة JSON يومياً في Documents/deoni على ذاكرة الجهاز</string>
     <string name="local_backup_permission_required">يلزم السماح بالوصول إلى مساحة التخزين لإنشاء النسخة المحلية</string>
     <string name="drive_auto">نسخ تلقائي يومي</string>
     <string name="no_drive_backup">لا توجد نسخة في Drive</string>
@@ -191,7 +191,7 @@
         <item>ما اسم أول مدرسة درست فيها؟</item>
     </string-array>
     <string name="update_title">المزايا والتحديثات الجديدة - الإصدار %1$s</string>
-    <string name="update_140_notes">• أرشفة العملاء واستعادتهم مع الاحتفاظ بكامل الحركات والمرفقات.\n• نسخ المرفقات داخل النسخ الاحتياطية المحلية وGoogle Drive واستعادتها.\n• تقارير مالية لليوم والشهر والسنة، وإيصال PDF مستقل لكل عملية.\n• التذكيرات أصبحت يدوية عبر واتساب دون تنبيهات تلقائية في الخلفية.\n• حفظ النسخ المحلية في Documents/daftari، مع الحفاظ على النسخ القديمة.</string>
+    <string name="update_140_notes">• أرشفة العملاء واستعادتهم مع الاحتفاظ بكامل الحركات والمرفقات.\n• نسخ المرفقات داخل النسخ الاحتياطية المحلية وGoogle Drive واستعادتها.\n• تقارير مالية لليوم والشهر والسنة، وإيصال PDF مستقل لكل عملية.\n• التذكيرات أصبحت يدوية عبر واتساب دون تنبيهات تلقائية في الخلفية.\n• حفظ النسخ المحلية في Documents/deoni، مع الحفاظ على النسخ القديمة.</string>
     <string name="update_acknowledge">فهمت، متابعة</string>
     <string name="update_available_title">يتوفر تحديث جديد لتطبيق ديوني</string>
     <string name="update_available_message">يتوفر إصدار أحدث (%1$s). حمّل آخر إصدار للاستفادة من التحسينات الجديدة.</string>
