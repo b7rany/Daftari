@@ -8,6 +8,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -68,8 +69,8 @@ private suspend fun fetchLatestDeoniRelease(): DeoniRelease? = withContext(Dispa
 @Composable
 fun UpdateNotice() {
     val context = LocalContext.current
-    val userName by AppSettings.userName.collectAsStateCompat()
-    val lockEnabled by AppSettings.lockEnabled.collectAsStateCompat()
+    val userName by AppSettings.userName.collectAsState()
+    val lockEnabled by AppSettings.lockEnabled.collectAsState()
     var availableRelease by remember { mutableStateOf<DeoniRelease?>(null) }
 
     LaunchedEffect(userName, lockEnabled, Session.unlocked) {
