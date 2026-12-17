@@ -50,7 +50,7 @@
     <string name="whatsapp">Contact via WhatsApp</string>
     <string name="call">Call</string>
     <string name="email">Email</string>
-    <string name="app_name">دفتري</string>
+    <string name="app_name">Deoni</string>
     <string name="options">خيارات</string>
     <string name="search">بحث بالاسم أو الرقم</string>
     <string name="delete_customer">حذف العميل</string>
@@ -76,8 +76,8 @@
     <string name="share_pdf">مشاركة الكشف</string>
     <string name="export_pdf">كشف PDF</string>
     <string name="statement_title">كشف حساب: %1$s</string>
-    <string name="sent_from_app">أُرسل من تطبيق دفتري</string>
-    <string name="pdf_footer">دفتري • صفحة %1$d</string>
+    <string name="sent_from_app">أُرسل من تطبيق ديوني</string>
+    <string name="pdf_footer">ديوني • صفحة %1$d</string>
     <string name="empty_customers">لا يوجد عملاء. اضغط الزر بالأسفل لإضافة أول عميل.</string>
     <string name="empty_entries">لا توجد عمليات. استخدم الأزرار بالأسفل للإضافة.</string>
     <string name="no_entries">لا توجد عمليات</string>
@@ -121,7 +121,7 @@
     <string name="drive_upload">رفع نسخة إلى Drive</string>
     <string name="drive_restore">استرجاع من Drive</string>
     <string name="local_backup_auto">Daily automatic local backup</string>
-    <string name="local_backup_auto_desc">Save a JSON copy every day in Documents/daftari on this device</string>
+    <string name="local_backup_auto_desc">Save a JSON copy every day in Documents/deoni on this device</string>
     <string name="local_backup_permission_required">Storage permission is required to create the local backup</string>
     <string name="drive_auto">نسخ تلقائي يومي</string>
     <string name="no_drive_backup">لا توجد نسخة في Drive</string>
@@ -155,7 +155,7 @@
     <string name="google_sign_in_failed">Google sign-in failed (code %1$s)</string>
     <string name="account">Account</string>
     <string name="appearance">Appearance</string>
-    <string name="register_title">Sign up for Daftari</string>
+    <string name="register_title">Sign up for Deoni</string>
     <string name="register">Sign up</string>
     <string name="your_name">Name</string>
     <string name="your_phone">Phone number</string>
@@ -188,7 +188,7 @@
         <item>What was your first school?</item>
     </string-array>
     <string name="update_title">What’s new - version %1$s</string>
-    <string name="update_140_notes">• Archive and restore customers while preserving all transactions and attachments.\n• Include attachments in local and Google Drive backups and restore them.\n• Daily, monthly and yearly financial reports, plus a separate PDF receipt for each entry.\n• Reminders are manual through WhatsApp; no automatic background due alerts.\n• Save local backups in Documents/daftari while leaving older backups untouched.</string>
+    <string name="update_140_notes">• Archive and restore customers while preserving all transactions and attachments.\n• Include attachments in local and Google Drive backups and restore them.\n• Daily, monthly and yearly financial reports, plus a separate PDF receipt for each entry.\n• Reminders are manual through WhatsApp; no automatic background due alerts.\n• Save local backups in Documents/deoni.</string>
     <string name="update_acknowledge">Got it, continue</string>
 
     <string name="active_customers">Active customers</string>
