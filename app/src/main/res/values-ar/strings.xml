@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">دفتري</string>
+    <string name="app_name">ديوني</string>
     <string name="settings">الإعدادات</string>
     <string name="options">خيارات</string>
     <string name="search">بحث بالاسم أو الرقم</string>
@@ -40,8 +40,8 @@
     <string name="whatsapp">واتساب</string>
     <string name="email">البريد</string>
     <string name="statement_title">كشف حساب: %1$s</string>
-    <string name="sent_from_app">أُرسل من تطبيق دفتري</string>
-    <string name="pdf_footer">دفتري • صفحة %1$d</string>
+    <string name="sent_from_app">أُرسل من تطبيق ديوني</string>
+    <string name="pdf_footer">ديوني • صفحة %1$d</string>
     <string name="empty_customers">لا يوجد عملاء. اضغط الزر بالأسفل لإضافة أول عميل.</string>
     <string name="empty_entries">لا توجد عمليات. استخدم الأزرار بالأسفل للإضافة.</string>
     <string name="no_entries">لا توجد عمليات</string>
@@ -92,7 +92,7 @@
     <string name="drive_upload">رفع نسخة إلى Drive</string>
     <string name="drive_restore">استرجاع من Drive</string>
     <string name="local_backup_auto">نسخ احتياطي محلي تلقائي يومي</string>
-    <string name="local_backup_auto_desc">حفظ نسخة JSON يومياً في Documents/daftari على ذاكرة الجهاز</string>
+    <string name="local_backup_auto_desc">حفظ نسخة JSON يومياً في Documents/deoni على ذاكرة الجهاز</string>
     <string name="local_backup_permission_required">يلزم السماح بالوصول إلى مساحة التخزين لإنشاء النسخة المحلية</string>
     <string name="drive_auto">نسخ تلقائي يومي</string>
     <string name="no_drive_backup">لا توجد نسخة في Drive</string>
@@ -107,7 +107,7 @@
     <string name="currency_sar">ريال سعودي</string>
     <string name="currency_usd">دولار أمريكي</string>
 
-    <!-- ===== إضافات ملف 21: Dialogs.kt ===== -->
+    <!-- إضافات Dialogs.kt -->
     <string name="add_entry">إضافة عملية</string>
     <string name="edit_entry">تعديل العملية</string>
     <string name="no_due_date">بدون</string>
@@ -115,7 +115,7 @@
     <string name="error_name_required">الاسم مطلوب</string>
     <string name="error_invalid_amount">أدخل مبلغًا صحيحًا</string>
 
-    <!-- ===== إضافات ملف 22: Settings.kt ===== -->
+    <!-- إضافات Settings.kt -->
     <string name="general">عام</string>
     <string name="app_lock_desc">طلب كلمة السر عند فتح التطبيق</string>
     <string name="biometric_subtitle">تحقق من هويتك للمتابعة</string>
@@ -158,7 +158,7 @@
     <string name="google_sign_in_failed">تعذر تسجيل الدخول إلى Google (رمز %1$s)</string>
     <string name="account">الحساب</string>
     <string name="appearance">المظهر</string>
-    <string name="register_title">الاشتراك في دفتري</string>
+    <string name="register_title">الاشتراك في ديوني</string>
     <string name="register">اشتراك</string>
     <string name="your_name">الاسم</string>
     <string name="your_phone">رقم الهاتف</string>
@@ -191,7 +191,7 @@
         <item>ما اسم أول مدرسة درست فيها؟</item>
     </string-array>
     <string name="update_title">المزايا والتحديثات الجديدة - الإصدار %1$s</string>
-    <string name="update_140_notes">• أرشفة العملاء واستعادتهم مع الاحتفاظ بكامل الحركات والمرفقات.\n• نسخ المرفقات داخل النسخ الاحتياطية المحلية وGoogle Drive واستعادتها.\n• تقارير مالية لليوم والشهر والسنة، وإيصال PDF مستقل لكل عملية.\n• التذكيرات أصبحت يدوية عبر واتساب دون تنبيهات تلقائية في الخلفية.\n• حفظ النسخ المحلية في Documents/daftari، مع الحفاظ على النسخ القديمة.</string>
+    <string name="update_140_notes">• أرشفة العملاء واستعادتهم مع الاحتفاظ بكامل الحركات والمرفقات.\n• نسخ المرفقات داخل النسخ الاحتياطية المحلية وGoogle Drive واستعادتها.\n• تقارير مالية لليوم والشهر والسنة، وإيصال PDF مستقل لكل عملية.\n• التذكيرات أصبحت يدوية عبر واتساب دون تنبيهات تلقائية في الخلفية.\n• حفظ النسخ المحلية في Documents/deoni.</string>
     <string name="update_acknowledge">فهمت، متابعة</string>
 
     <string name="active_customers">العملاء النشطون</string>
