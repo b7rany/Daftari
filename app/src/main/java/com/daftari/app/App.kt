@@ -2,12 +2,16 @@ package com.daftari.app
 
 
 import android.app.Application
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -26,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -97,9 +102,13 @@ class DaftariApp : Application() {
 
 class MainActivity : AppCompatActivity() {
 
+    private val notificationPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         AppSettings.init(this)
+        askDriveNotificationPermission()
 
         setContent {
             val dark = isDarkMode()
@@ -133,6 +142,15 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** إذن الإشعارات لمتابعة حالة مزامنة Drive فقط، وليس للتذكيرات. */
+    private fun askDriveNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= 33 && AppSettings.driveAuto.value &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
 }
 
 // ======================= الألوان والوضع الليلي/النهاري =======================
