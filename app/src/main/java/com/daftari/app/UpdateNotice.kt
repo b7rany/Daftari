@@ -6,14 +6,18 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.ProcessLifecycleOwner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -65,15 +69,33 @@ private suspend fun fetchLatestDeoniRelease(): DeoniRelease? = withContext(Dispa
     }
 }
 
-/** يتحقق من أحدث إصدار منشور ويعرض رابط تنزيل APK؛ يترك التثبيت النهائي لمثبت Android وموافقة المستخدم. */
+/** Checks on app launch and every time the user returns to the foreground. */
 @Composable
 fun UpdateNotice() {
     val context = LocalContext.current
     val userName by AppSettings.userName.collectAsState()
     val lockEnabled by AppSettings.lockEnabled.collectAsState()
     var availableRelease by remember { mutableStateOf<DeoniRelease?>(null) }
+    var foregroundCheck by remember { mutableStateOf(0) }
 
-    LaunchedEffect(userName, lockEnabled, Session.unlocked) {
+    // ProcessLifecycleOwner emits ON_START whenever the app returns to the foreground.
+    DisposableEffect(Unit) {
+        var isInitialStart = true
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_START) {
+                if (isInitialStart) {
+                    isInitialStart = false
+                } else {
+                    foregroundCheck++
+                }
+            }
+        }
+        val lifecycle = ProcessLifecycleOwner.get().lifecycle
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(userName, lockEnabled, Session.unlocked, foregroundCheck) {
         availableRelease = null
         if (userName.isBlank() || (lockEnabled && !Session.unlocked)) return@LaunchedEffect
         val latest = fetchLatestDeoniRelease()
