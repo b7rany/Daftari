@@ -8,7 +8,6 @@ import android.content.Context
 import androidx.compose.ui.graphics.ImageBitmap
 import java.io.InputStream
 import android.graphics.BitmapFactory
-import android.os.SystemClock
 import android.view.WindowManager
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -640,8 +639,6 @@ fun LockScreen(security: SecurityStore, onUnlocked: () -> Unit) {
     var newPassword by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
-    var failures by remember { mutableIntStateOf(0) }
-    var blockedUntil by remember { mutableLongStateOf(0L) }
     var busy by remember { mutableStateOf(false) }
 
     val wrongPass = stringResource(R.string.wrong_password)
@@ -668,7 +665,7 @@ fun LockScreen(security: SecurityStore, onUnlocked: () -> Unit) {
     // بعد كل 5 محاولات خاطئة: انتظار 30 ثانية
     fun attempt(check: suspend () -> Boolean, wrongMsg: String) {
         if (busy) return
-        if (SystemClock.elapsedRealtime() < blockedUntil) {
+        if (security.lockoutRemainingMs() > 0L) {
             error = wait
             return
         }
@@ -677,14 +674,10 @@ fun LockScreen(security: SecurityStore, onUnlocked: () -> Unit) {
             val ok = check()
             busy = false
             if (ok) {
+                security.resetFailedAttempts()
                 onUnlocked()
             } else {
-                failures++
-                error = wrongMsg
-                if (failures % 5 == 0) {
-                    blockedUntil = SystemClock.elapsedRealtime() + 30_000
-                    error = wait
-                }
+                error = if (security.recordFailedAttempt() > 0L) wait else wrongMsg
             }
         }
     }
