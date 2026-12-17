@@ -7,6 +7,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Typeface
+import android.graphics.pdf.PdfDocument
 import android.text.TextPaint
 import android.text.TextUtils
 import android.view.View
@@ -43,6 +45,53 @@ object StatementExport {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         startSafely(context, Intent.createChooser(send, context.getString(R.string.share_statement)))
+    }
+
+    /** إيصال PDF مستقل للعملية، مع إبقاء سجل الحساب كما هو. */
+    fun receipt(context: Context, customer: Customer, entry: LedgerEntry, currencyId: Long): File {
+        val dir = File(context.cacheDir, "pdf").apply { mkdirs() }
+        val file = File(dir, "Daftari-receipt-${entry.id}-${System.currentTimeMillis()}.pdf")
+        val document = PdfDocument()
+        try {
+            val page = document.startPage(PdfDocument.PageInfo.Builder(595, 842, 1).create())
+            val canvas = page.canvas
+            val title = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(11, 107, 83)
+                textSize = 25f
+                textAlign = Paint.Align.CENTER
+                typeface = Typeface.DEFAULT_BOLD
+            }
+            val body = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.BLACK
+                textSize = 17f
+                textAlign = Paint.Align.RIGHT
+            }
+            val muted = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.DKGRAY
+                textSize = 12f
+                textAlign = Paint.Align.CENTER
+            }
+            canvas.drawText(context.getString(R.string.payment_receipt), 297.5f, 90f, title)
+            canvas.drawLine(48f, 115f, 547f, 115f, body)
+            val rows = listOf(
+                context.getString(R.string.customer_name) + ": " + customer.name,
+                context.getString(R.string.date) + ": " + formatDateTime(entry.date),
+                context.getString(R.string.amount) + ": " + formatAmount(entry.amount) + " " + currencyCode(currencyId),
+                context.getString(R.string.options) + ": " + context.getString(if (entry.type > 0) R.string.credit else R.string.debit),
+                context.getString(R.string.note) + ": " + entry.note.orEmpty(),
+                context.getString(R.string.due_date) + ": " + (entry.dueDate?.let { formatDateTime(it) } ?: "—")
+            )
+            rows.forEachIndexed { index, value ->
+                canvas.drawText(value, 535f, 170f + index * 48f, body)
+            }
+            canvas.drawLine(48f, 500f, 547f, 500f, body)
+            canvas.drawText(context.getString(R.string.sent_from_app), 297.5f, 530f, muted)
+            document.finishPage(page)
+            file.outputStream().use { document.writeTo(it) }
+            return file
+        } finally {
+            document.close()
+        }
     }
 
     // ---------- ملف نصي ----------

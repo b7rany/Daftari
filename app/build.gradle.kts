@@ -33,7 +33,7 @@ android {
         applicationId = "com.daftari.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 8
+        versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 34
         versionName = System.getenv("VERSION_NAME") ?: "1.4.0"
     }
 
@@ -90,4 +90,6 @@ dependencies {
     implementation("androidx.biometric:biometric:1.1.0")
     implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation("com.google.android.gms:play-services-auth:21.2.0")
+
+    testImplementation("junit:junit:4.13.2")
 }

@@ -12,6 +12,7 @@ import android.content.SharedPreferences
 import android.net.Uri
 import android.util.Base64
 import androidx.room.Dao
+import androidx.room.ColumnInfo
 import androidx.room.Database
 import androidx.room.Delete
 import androidx.room.Entity
@@ -46,7 +47,8 @@ data class Customer(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
     val phone: String? = null,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(defaultValue = "0") val archived: Boolean = false
 )
 
 @Entity(tableName = "currencies")
@@ -121,11 +123,30 @@ abstract class LedgerDao {
         FROM customers c
         LEFT JOIN transactions t
           ON t.customerId = c.id AND t.currencyId = :currencyId
+        WHERE c.archived = 0
         GROUP BY c.id
         ORDER BY c.name COLLATE NOCASE
         """
     )
     abstract fun customersWithBalance(currencyId: Long): Flow<List<CustomerBalance>>
+
+    @Query(
+        """
+        SELECT c.id AS id, c.name AS name, c.phone AS phone,
+               COALESCE(SUM(t.amount * t.type), 0) AS balance,
+               MAX(t.date) AS lastDate
+        FROM customers c
+        LEFT JOIN transactions t
+          ON t.customerId = c.id AND t.currencyId = :currencyId
+        WHERE c.archived = 1
+        GROUP BY c.id
+        ORDER BY c.name COLLATE NOCASE
+        """
+    )
+    abstract fun archivedCustomersWithBalance(currencyId: Long): Flow<List<CustomerBalance>>
+
+    @Query("UPDATE customers SET archived = :archived WHERE id = :id")
+    abstract suspend fun setCustomerArchived(id: Long, archived: Boolean)
 
     @Query("SELECT * FROM customers WHERE id = :id")
     abstract fun customerFlow(id: Long): Flow<Customer?>
@@ -273,7 +294,7 @@ abstract class LedgerDao {
 
 @Database(
     entities = [Customer::class, CurrencyEntity::class, LedgerEntry::class],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -287,13 +308,19 @@ object Db {
         }
     }
 
+    private val MIGRATION_2_3 = object : Migration(2, 3) {
+        override fun migrate(database: SupportSQLiteDatabase) {
+            database.execSQL("ALTER TABLE customers ADD COLUMN archived INTEGER NOT NULL DEFAULT 0")
+        }
+    }
+
     @Volatile
     private var instance: AppDatabase? = null
 
     fun get(context: Context): AppDatabase = instance ?: synchronized(this) {
         instance ?: Room.databaseBuilder(
             context.applicationContext, AppDatabase::class.java, "daftari.db"
-        ).addMigrations(MIGRATION_1_2)
+        ).addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .addCallback(object : RoomDatabase.Callback() {
             override fun onCreate(db: SupportSQLiteDatabase) {
                 db.execSQL("INSERT INTO currencies (id, code) VALUES (1,'YER'),(2,'SAR'),(3,'USD')")
@@ -496,6 +523,27 @@ class SecurityStore(context: Context) {
         prefs.edit().clear().commit()
     }
 
+    /** يحتفظ بعدّاد المحاولات الخاطئة حتى لا يؤدي إغلاق التطبيق إلى تجاوز المهلة. */
+    fun lockoutRemainingMs(): Long =
+        (prefs.getLong(LOCKED_UNTIL, 0L) - System.currentTimeMillis()).coerceAtLeast(0L)
+
+    fun recordFailedAttempt(): Long {
+        val now = System.currentTimeMillis()
+        val count = prefs.getInt(FAILED_ATTEMPTS, 0) + 1
+        return if (count >= 5) {
+            prefs.edit().putInt(FAILED_ATTEMPTS, 0)
+                .putLong(LOCKED_UNTIL, now + 30_000L).commit()
+            30_000L
+        } else {
+            prefs.edit().putInt(FAILED_ATTEMPTS, count).commit()
+            0L
+        }
+    }
+
+    fun resetFailedAttempts() {
+        prefs.edit().remove(FAILED_ATTEMPTS).remove(LOCKED_UNTIL).apply()
+    }
+
     private fun store(e: SharedPreferences.Editor, value: String, saltKey: String, hashKey: String) {
         val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
         e.putString(saltKey, Base64.encodeToString(salt, Base64.NO_WRAP))
@@ -515,6 +563,8 @@ class SecurityStore(context: Context) {
         private const val ANS_SALT = "ans_salt"
         private const val ANS_HASH = "ans_hash"
         private const val QUESTION = "question"
+        private const val FAILED_ATTEMPTS = "failed_attempts"
+        private const val LOCKED_UNTIL = "locked_until"
         private const val ITERATIONS = 60_000
 
         private fun hash(value: String, salt: ByteArray): String {
@@ -549,7 +599,7 @@ class SecurityStore(context: Context) {
 
 object Backup {
 
-    private const val FORMAT_VERSION = 2
+    private const val FORMAT_VERSION = 3
 
     suspend fun toJson(dao: LedgerDao): String = withContext(Dispatchers.IO) {
         AppSettings.initBackupSettings()
@@ -562,6 +612,7 @@ object Backup {
                     .put("name", it.name)
                     .put("phone", it.phone ?: JSONObject.NULL)
                     .put("createdAt", it.createdAt)
+                    .put("archived", it.archived)
             )
         }
 
@@ -607,6 +658,52 @@ object Backup {
             .toString()
     }
 
+    /** يضمّن المرفقات داخل JSON حتى تبقى قابلة للاستعادة على جهاز آخر. */
+    suspend fun toJson(context: Context, dao: LedgerDao): String = withContext(Dispatchers.IO) {
+        val root = JSONObject(toJson(dao))
+        val entries = root.getJSONArray("entries")
+        for (i in 0 until entries.length()) {
+            val item = entries.getJSONObject(i)
+            if (item.isNull("attachmentUri")) continue
+            val uri = Uri.parse(item.getString("attachmentUri"))
+            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                ?: error("تعذر قراءة مرفق الحركة ${item.optLong("id")}")
+            item.put("attachmentData", Base64.encodeToString(bytes, Base64.NO_WRAP))
+            item.put("attachmentMime", context.contentResolver.getType(uri) ?: "image/jpeg")
+        }
+        root.toString()
+    }
+
+    /** يستعيد المرفقات إلى مساحة التطبيق الخاصة ثم يربطها بسجل العملية. */
+    suspend fun fromJson(context: Context, dao: LedgerDao, text: String): Unit = withContext(Dispatchers.IO) {
+        val root = JSONObject(text)
+        val entries = root.optJSONArray("entries") ?: error("ملف النسخة لا يحتوي على العمليات")
+        val directory = File(context.filesDir, "attachments").apply {
+            if (!exists() && !mkdirs()) error("تعذر إنشاء مجلد المرفقات")
+        }
+        for (i in 0 until entries.length()) {
+            val item = entries.getJSONObject(i)
+            if (!item.has("attachmentData") || item.isNull("attachmentData")) continue
+            val bytes = Base64.decode(item.getString("attachmentData"), Base64.DEFAULT)
+            val mime = item.optString("attachmentMime", "image/jpeg")
+            val extension = when (mime.lowercase()) {
+                "image/png" -> "png"
+                "image/webp" -> "webp"
+                "image/gif" -> "gif"
+                else -> "jpg"
+            }
+            val file = File(directory, "attachment-${item.getLong("id")}.$extension")
+            FileOutputStream(file).use { it.write(bytes) }
+            val contentUri = androidx.core.content.FileProvider.getUriForFile(
+                context, "${context.packageName}.files", file
+            )
+            item.put("attachmentUri", contentUri.toString())
+            item.remove("attachmentData")
+            item.remove("attachmentMime")
+        }
+        fromJson(dao, root.toString())
+    }
+
     suspend fun fromJson(dao: LedgerDao, text: String): Unit = withContext(Dispatchers.IO) {
         val root = JSONObject(text)
 
@@ -632,7 +729,8 @@ object Backup {
                 id = o.getLong("id"),
                 name = o.getString("name"),
                 phone = if (o.isNull("phone")) null else o.getString("phone"),
-                createdAt = o.optLong("createdAt", System.currentTimeMillis())
+                createdAt = o.optLong("createdAt", System.currentTimeMillis()),
+                archived = o.optBoolean("archived", false)
             )
         }
 
@@ -833,7 +931,7 @@ object Backup {
                 fromJson(dao, root.toString())
             }
         } else {
-            fromJson(dao, bytes.toString(Charsets.UTF_8))
+            fromJson(context, dao, bytes.toString(Charsets.UTF_8))
         }
     }
 

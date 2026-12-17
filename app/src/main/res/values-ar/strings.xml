@@ -92,7 +92,7 @@
     <string name="drive_upload">رفع نسخة إلى Drive</string>
     <string name="drive_restore">استرجاع من Drive</string>
     <string name="local_backup_auto">نسخ احتياطي محلي تلقائي يومي</string>
-    <string name="local_backup_auto_desc">حفظ نسخة JSON يومياً في Documents/Daftari على ذاكرة الجهاز</string>
+    <string name="local_backup_auto_desc">حفظ نسخة JSON يومياً في Documents/daftari على ذاكرة الجهاز</string>
     <string name="local_backup_permission_required">يلزم السماح بالوصول إلى مساحة التخزين لإنشاء النسخة المحلية</string>
     <string name="drive_auto">نسخ تلقائي يومي</string>
     <string name="no_drive_backup">لا توجد نسخة في Drive</string>
@@ -191,6 +191,23 @@
         <item>ما اسم أول مدرسة درست فيها؟</item>
     </string-array>
     <string name="update_title">المزايا والتحديثات الجديدة - الإصدار %1$s</string>
-    <string name="update_140_notes">• إضافة النسخ الاحتياطي المحلي التلقائي يومياً إلى Documents/Daftari.\n• إضافة سجل التحديثات الذي يظهر تلقائياً عند تثبيت إصدار جديد.\n• تنظيم الإعدادات: نقل اللغة إلى قسم عام وإخفاء خياري ترتيب العملاء وإخفاء الأرصدة.</string>
+    <string name="update_140_notes">• أرشفة العملاء واستعادتهم مع الاحتفاظ بكامل الحركات والمرفقات.\n• نسخ المرفقات داخل النسخ الاحتياطية المحلية وGoogle Drive واستعادتها.\n• تقارير مالية لليوم والشهر والسنة، وإيصال PDF مستقل لكل عملية.\n• التذكيرات أصبحت يدوية عبر واتساب دون تنبيهات تلقائية في الخلفية.\n• حفظ النسخ المحلية في Documents/daftari، مع الحفاظ على النسخ القديمة.</string>
     <string name="update_acknowledge">فهمت، متابعة</string>
+
+    <string name="active_customers">العملاء النشطون</string>
+    <string name="archived_customers">الأرشيف</string>
+    <string name="no_archived_customers">لا يوجد عملاء في الأرشيف</string>
+    <string name="archive_customer">أرشفة العميل</string>
+    <string name="restore_customer">استعادة العميل</string>
+    <string name="archive_customer_confirm">سيُنقل العميل إلى الأرشيف مع الاحتفاظ بجميع عملياته ومرفقاته. هل تريد المتابعة؟</string>
+    <string name="restore_customer_confirm">سيعود العميل إلى قائمة العملاء النشطين. هل تريد المتابعة؟</string>
+    <string name="payment_receipt">إيصال عملية</string>
+    <string name="manual_reminder">إرسال تذكير يدوي عبر واتساب</string>
+    <string name="manual_reminder_message">تذكير بموعد السداد للعميل %1$s: مبلغ %2$s %3$s، الموعد %4$s.</string>
+    <string name="report_period">الفترة</string>
+    <string name="report_daily">اليوم</string>
+    <string name="report_monthly">هذا الشهر</string>
+    <string name="report_yearly">هذه السنة</string>
+    <string name="report_credit_period">المبالغ المسجلة كـ له خلال الفترة</string>
+    <string name="report_debit_period">المبالغ المسجلة كـ عليه خلال الفترة</string>
 </resources>

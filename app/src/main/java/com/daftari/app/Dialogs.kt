@@ -282,10 +282,6 @@ fun EntryDialog(
                 dueDate?.let { due ->
                     if (due <= System.currentTimeMillis()) {
                         Text(stringResource(R.string.due_passed), color = DebitRed)
-                    } else if (!DueAlarms.canBeExact(context)) {
-                        TextButton(onClick = { DueAlarms.openExactSettings(context) }) {
-                            Text(stringResource(R.string.allow_exact_alarm))
-                        }
                     }
                 }
 

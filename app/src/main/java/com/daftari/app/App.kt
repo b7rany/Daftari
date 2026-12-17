@@ -1,12 +1,8 @@
 package com.daftari.app
 
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 
-import android.Manifest
 import android.app.Application
+import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -59,6 +55,8 @@ class DaftariApp : Application() {
     override fun onCreate() {
         super.onCreate()
         AppSettings.init(this)
+        disableAutomaticDueReminders(this)
+        DueAlarms.sync(this, emptyList())
 
         // تفعيل المزامنة التلقائية مرة واحدة بعد هذا التحديث بناءً على طلب صاحب التطبيق.
         val migrationPrefs = getSharedPreferences("daftari_migrations", MODE_PRIVATE)
@@ -76,11 +74,6 @@ class DaftariApp : Application() {
                 }
             }
         )
-
-        // أي تغيير في العمليات يعيد جدولة تنبيهات السداد.
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            Db.dao(this@DaftariApp).dueAlarms().collect { DueAlarms.sync(this@DaftariApp, it) }
-        }
 
         if (AppSettings.driveAuto.value) {
             setDriveAutoBackup(this, true)
@@ -115,7 +108,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         AppSettings.init(this)
-        askNotificationPermission()
+        askDriveNotificationPermission()
 
         setContent {
             val dark = isDarkMode()
@@ -149,9 +142,9 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun askNotificationPermission() {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            AppSettings.reminders.value &&
+    /** إذن الإشعارات لمتابعة حالة مزامنة Drive فقط، وليس للتذكيرات. */
+    private fun askDriveNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= 33 && AppSettings.driveAuto.value &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
             != PackageManager.PERMISSION_GRANTED
         ) {

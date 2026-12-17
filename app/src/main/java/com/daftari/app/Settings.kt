@@ -109,10 +109,10 @@ private object SettingsBridge {
 
     // ---- النسخ الاحتياطي ----
     suspend fun exportJson(context: Context): String = withContext(Dispatchers.IO) {
-        Backup.toJson(Db.dao(context))
+        Backup.toJson(context, Db.dao(context))
     }
     suspend fun importJson(context: Context, json: String) = withContext(Dispatchers.IO) {
-        Backup.fromJson(Db.dao(context), json)
+        Backup.fromJson(context, Db.dao(context), json)
     }
 }
 
