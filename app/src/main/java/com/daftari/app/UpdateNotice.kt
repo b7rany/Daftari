@@ -1,56 +1,107 @@
 package com.daftari.app
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 
-/** يعرض سجل التحديثات مرة واحدة عند الترقية إلى إصدار أحدث، وبعد فتح القفل إن كان مفعلاً. */
+private data class DeoniRelease(val version: String, val apkUrl: String)
+
+private fun compareVersions(left: String, right: String): Int {
+    val a = left.trim().removePrefix("v").split(".").map { it.toIntOrNull() ?: 0 }
+    val b = right.trim().removePrefix("v").split(".").map { it.toIntOrNull() ?: 0 }
+    for (i in 0 until maxOf(a.size, b.size)) {
+        val diff = (a.getOrElse(i) { 0 }).compareTo(b.getOrElse(i) { 0 })
+        if (diff != 0) return diff
+    }
+    return 0
+}
+
+private suspend fun fetchLatestDeoniRelease(): DeoniRelease? = withContext(Dispatchers.IO) {
+    var connection: HttpURLConnection? = null
+    try {
+        connection = (URL("https://api.github.com/repos/b7rany/Daftari/releases/latest")
+            .openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 8000
+            readTimeout = 8000
+            setRequestProperty("Accept", "application/vnd.github+json")
+            setRequestProperty("User-Agent", "Deoni-Android")
+        }
+        if (connection.responseCode !in 200..299) return@withContext null
+        val json = connection.inputStream.bufferedReader().use { it.readText() }
+        val release = JSONObject(json)
+        val version = release.optString("tag_name").removePrefix("v")
+        val assets = release.optJSONArray("assets") ?: return@withContext null
+        var apkUrl: String? = null
+        for (i in 0 until assets.length()) {
+            val asset = assets.optJSONObject(i) ?: continue
+            if (asset.optString("name").endsWith(".apk", ignoreCase = true)) {
+                apkUrl = asset.optString("browser_download_url").takeIf { it.startsWith("https://") }
+                if (asset.optString("name") == "Deoni.apk") break
+            }
+        }
+        if (version.isBlank() || apkUrl.isNullOrBlank()) null
+        else DeoniRelease(version, apkUrl)
+    } catch (_: Exception) {
+        null
+    } finally {
+        connection?.disconnect()
+    }
+}
+
+/** يتحقق من أحدث إصدار منشور ويعرض رابط تنزيل APK؛ يترك التثبيت النهائي لمثبت Android وموافقة المستخدم. */
 @Composable
 fun UpdateNotice() {
     val context = LocalContext.current
-    val userName by AppSettings.userName.collectAsState()
-    val lockEnabled by AppSettings.lockEnabled.collectAsState()
-    val currentVersion = BuildConfig.VERSION_CODE
-    val prefs = remember(context) {
-        context.getSharedPreferences("daftari_update_notice", android.content.Context.MODE_PRIVATE)
-    }
-    var showNotice by remember { mutableStateOf(false) }
+    val userName by AppSettings.userName.collectAsStateCompat()
+    val lockEnabled by AppSettings.lockEnabled.collectAsStateCompat()
+    var availableRelease by remember { mutableStateOf<DeoniRelease?>(null) }
 
     LaunchedEffect(userName, lockEnabled, Session.unlocked) {
-        if (userName.isBlank()) {
-            prefs.edit().putInt("last_seen_version_code", currentVersion).apply()
-            return@LaunchedEffect
-        }
-        if (lockEnabled && !Session.unlocked) return@LaunchedEffect
-        val lastSeen = prefs.getInt("last_seen_version_code", -1)
-        if (lastSeen == -1) {
-            // أول تشغيل لحساب موجود من إصدار قديم: اعرض سجل 1.4.0 مرة واحدة.
-            showNotice = currentVersion >= 8
-            if (!showNotice) prefs.edit().putInt("last_seen_version_code", currentVersion).apply()
-        } else {
-            showNotice = currentVersion > lastSeen
+        availableRelease = null
+        if (userName.isBlank() || (lockEnabled && !Session.unlocked)) return@LaunchedEffect
+        val latest = fetchLatestDeoniRelease()
+        if (latest != null && compareVersions(latest.version, BuildConfig.VERSION_NAME) > 0) {
+            availableRelease = latest
         }
     }
 
-    if (showNotice) {
+    val release = availableRelease
+    if (release != null) {
         AlertDialog(
-            onDismissRequest = { },
-            title = { Text(stringResource(R.string.update_title, "1.4.0")) },
-            text = { Text(stringResource(R.string.update_140_notes)) },
+            onDismissRequest = { availableRelease = null },
+            title = { Text(stringResource(R.string.update_available_title)) },
+            text = { Text(stringResource(R.string.update_available_message, release.version)) },
             confirmButton = {
                 TextButton(onClick = {
-                    prefs.edit().putInt("last_seen_version_code", currentVersion).apply()
-                    showNotice = false
-                }) { Text(stringResource(R.string.update_acknowledge)) }
+                    availableRelease = null
+                    runCatching {
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW, Uri.parse(release.apkUrl))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }
+                }) { Text(stringResource(R.string.update_download)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { availableRelease = null }) {
+                    Text(stringResource(R.string.update_later))
+                }
             }
         )
     }
