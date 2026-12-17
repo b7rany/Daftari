@@ -33,8 +33,8 @@ android {
         applicationId = "com.daftari.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 35
-        versionName = System.getenv("VERSION_NAME") ?: "1.5.0"
+        versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 36
+        versionName = System.getenv("VERSION_NAME") ?: "1.6.0"
     }
 
     if (canSign) {
