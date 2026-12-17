@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">دفتري</string>
+    <string name="app_name">ديوني</string>
     <string name="settings">الإعدادات</string>
     <string name="options">خيارات</string>
     <string name="search">بحث بالاسم أو الرقم</string>
@@ -40,8 +40,8 @@
     <string name="whatsapp">واتساب</string>
     <string name="email">البريد</string>
     <string name="statement_title">كشف حساب: %1$s</string>
-    <string name="sent_from_app">أُرسل من تطبيق دفتري</string>
-    <string name="pdf_footer">دفتري • صفحة %1$d</string>
+    <string name="sent_from_app">أُرسل من تطبيق ديوني</string>
+    <string name="pdf_footer">ديوني • صفحة %1$d</string>
     <string name="empty_customers">لا يوجد عملاء. اضغط الزر بالأسفل لإضافة أول عميل.</string>
     <string name="empty_entries">لا توجد عمليات. استخدم الأزرار بالأسفل للإضافة.</string>
     <string name="no_entries">لا توجد عمليات</string>
@@ -158,7 +158,7 @@
     <string name="google_sign_in_failed">تعذر تسجيل الدخول إلى Google (رمز %1$s)</string>
     <string name="account">الحساب</string>
     <string name="appearance">المظهر</string>
-    <string name="register_title">الاشتراك في دفتري</string>
+    <string name="register_title">الاشتراك في ديوني</string>
     <string name="register">اشتراك</string>
     <string name="your_name">الاسم</string>
     <string name="your_phone">رقم الهاتف</string>
@@ -193,6 +193,10 @@
     <string name="update_title">المزايا والتحديثات الجديدة - الإصدار %1$s</string>
     <string name="update_140_notes">• أرشفة العملاء واستعادتهم مع الاحتفاظ بكامل الحركات والمرفقات.\n• نسخ المرفقات داخل النسخ الاحتياطية المحلية وGoogle Drive واستعادتها.\n• تقارير مالية لليوم والشهر والسنة، وإيصال PDF مستقل لكل عملية.\n• التذكيرات أصبحت يدوية عبر واتساب دون تنبيهات تلقائية في الخلفية.\n• حفظ النسخ المحلية في Documents/daftari، مع الحفاظ على النسخ القديمة.</string>
     <string name="update_acknowledge">فهمت، متابعة</string>
+    <string name="update_available_title">يتوفر تحديث جديد لتطبيق ديوني</string>
+    <string name="update_available_message">يتوفر إصدار أحدث (%1$s). حمّل آخر إصدار للاستفادة من التحسينات الجديدة.</string>
+    <string name="update_download">تحميل التحديث</string>
+    <string name="update_later">لاحقاً</string>
 
     <string name="active_customers">العملاء النشطون</string>
     <string name="archived_customers">الأرشيف</string>
