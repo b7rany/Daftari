@@ -277,7 +277,7 @@ class LocalDailyBackupWorker(ctx: Context, params: WorkerParameters) : Coroutine
 
 private fun saveLocalJsonBackup(context: Context, json: String) {
     val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
-    val fileName = "Daftari-backup-$stamp.json"
+    val fileName = "Deoni-backup-$stamp.json"
 
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
         val values = ContentValues().apply {
@@ -285,7 +285,7 @@ private fun saveLocalJsonBackup(context: Context, json: String) {
             put(MediaStore.MediaColumns.MIME_TYPE, "application/json")
             put(
                 MediaStore.MediaColumns.RELATIVE_PATH,
-                Environment.DIRECTORY_DOCUMENTS + "/daftari"
+                Environment.DIRECTORY_DOCUMENTS + "/deoni"
             )
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
@@ -317,7 +317,7 @@ private fun saveLocalJsonBackup(context: Context, json: String) {
 
         val directory = File(
             Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS),
-            "daftari"
+            "deoni"
         )
         if (!directory.exists() && !directory.mkdirs()) {
             error("تعذر إنشاء مجلد النسخ المحلية")
